@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 -   Added HIP-1535 CLPR support: six transactions, two proof queries, Channel and Connector ID helpers and value models. A Channel or Connector is created in one transaction; a Connector is created on an existing Channel. [#4578](https://github.com/hiero-ledger/hiero-sdk-js/issues/4578)
 -   `PublicKey.toBytesRawUncompressed()` returns ECDSA secp256k1 64-byte `x || y`. [#4578](https://github.com/hiero-ledger/hiero-sdk-js/issues/4578)
 -   `HookEntityId.setAccountId()` and the `accountId` constructor prop now accept a string such as `"0.0.123"` as well as an `AccountId`. The id is stored as a copy, like in the other `setAccountId()` setters. [#3789](https://github.com/hiero-ledger/hiero-sdk-js/issues/3789)
+-   `BadEntityIdError` is now exported from the SDK entry point, so code can check `err instanceof BadEntityIdError` when `validateChecksum()` finds a wrong checksum. Before, the class was only reachable through an internal path. [#4823](https://github.com/hiero-ledger/hiero-sdk-js/issues/4823)
 
 ### Changed
 
@@ -21,7 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+-   `Cache.mnemonicFromString` now returns the function set by `setMnemonicFromString()` without overflowing the stack. [#4817](https://github.com/hiero-ledger/hiero-sdk-js/issues/4817)
 -   Preserve all-serial NFT allowance revocations when rebuilding an allowance approval transaction from bytes. [#4821](https://github.com/hiero-ledger/hiero-sdk-js/issues/4821)
+-   `ContractFunctionParameters.addFunction()` now encodes the address and selector in the first 24 bytes of the ABI word, followed by eight zero bytes. [#4824](https://github.com/hiero-ledger/hiero-sdk-js/issues/4824)
 -   `compare()` now handles null values when comparing transaction bodies rebuilt from bytes. [#4825](https://github.com/hiero-ledger/hiero-sdk-js/issues/4825)
 -   `TopicMessageQuery` now backs off a mirror node whose subscription fails with a transport error, such as `UNAVAILABLE` from an HTTP 504, so that the next attempt goes to another mirror node when the client has more than one. Before, the failing node stayed in the pool and could be picked again on every attempt. When every mirror node is backed off, `getNextMirrorNode()` returns the node that is readmitted first, so a single mirror node keeps being retried as before. The retry warning now names the mirror node and says when it timed out. [#3485](https://github.com/hiero-ledger/hiero-sdk-js/issues/3485)
 -   `TopicUpdateTransaction`'s clear methods (`clearTopicMemo`, `clearAdminKey`, `clearSubmitKey`, `clearFeeScheduleKey`, `clearAutoRenewAccountId`) now write the HAPI sentinel values to the protobuf so fields are cleared on the network instead of being silently ignored. [#4190](https://github.com/hiero-ledger/hiero-sdk-js/issues/4190) [#4801](https://github.com/hiero-ledger/hiero-sdk-js/pull/4801)
