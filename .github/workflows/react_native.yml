@@ -50,7 +50,7 @@ jobs:
           node-version: "22"
 
       - name: Install PNPM
-        uses: step-security/action-setup@8beec6731697ff7a074963eaa56f6d8e02e1c399 # v6.1.0
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
         with:
           version: 9.15.5
 
@@ -108,7 +108,7 @@ jobs:
           node-version: "22"
 
       - name: Install PNPM
-        uses: step-security/action-setup@8beec6731697ff7a074963eaa56f6d8e02e1c399 # v6.1.0
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
         with:
           version: 9.15.5
 
