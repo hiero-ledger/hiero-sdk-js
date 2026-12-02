@@ -4,6 +4,10 @@ import { version as SDK_VERSION } from "@hiero-ledger/sdk/package.json";
 import { sdk } from "../sdk_data";
 import { SdkResponse } from "../response/sdk";
 import { SdkSetupParams } from "../params/sdk";
+import {
+    applyMirrorNodeRestUrl,
+    closeMirrorNodeRestUrl,
+} from "../utils/helpers/mirror-node-rest-url";
 
 /**
  * Setup parameters with sessionId for reset operation
@@ -52,6 +56,7 @@ export default {
         nodeIp,
         nodeAccountId,
         mirrorNetworkIp,
+        mirrorNodeRestUrl,
         sessionId,
     }: SdkSetupParams): SdkResponse => {
         if (!operatorAccountId || !operatorPrivateKey) {
@@ -62,6 +67,12 @@ export default {
 
         // Reuse existing client for this session (do not mutate operator here)
         if (sessionId && sdk.hasClient(sessionId)) {
+            if (mirrorNodeRestUrl != null) {
+                applyMirrorNodeRestUrl(
+                    sdk.getClient(sessionId),
+                    mirrorNodeRestUrl,
+                );
+            }
             return {
                 message: `Client already set up for session: ${sessionId}`,
                 status: "SUCCESS",
@@ -84,6 +95,10 @@ export default {
 
         client.setOperator(operatorAccountId, operatorPrivateKey);
         client.setRequestTimeout(30000);
+
+        if (mirrorNodeRestUrl != null) {
+            applyMirrorNodeRestUrl(client, mirrorNodeRestUrl);
+        }
 
         sdk.setClient(client, sessionId);
 
@@ -164,6 +179,9 @@ export default {
      * @returns Response indicating success or failure
      */
     reset: ({ sessionId }: ResetParams = {}): SdkResponse => {
+        if (sdk.hasClient(sessionId)) {
+            closeMirrorNodeRestUrl(sdk.getClient(sessionId));
+        }
         sdk.removeClient(sessionId);
 
         const sessionInfo = sessionId ? ` for session: ${sessionId}` : "";

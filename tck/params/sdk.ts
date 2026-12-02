@@ -4,6 +4,11 @@ export interface SdkSetupParams {
     readonly nodeIp?: string;
     readonly nodeAccountId?: string;
     readonly mirrorNetworkIp?: string;
+    /**
+     * Absolute mirror node REST base URL. When set, every mirror REST call
+     * goes to it as given, with no port mapping or scheme guessing.
+     */
+    readonly mirrorNodeRestUrl?: string;
     readonly sessionId?: string;
 }
 
