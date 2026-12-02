@@ -13,6 +13,7 @@ import {
     TransactionReceipt,
 } from "../../src/index.js";
 import Long from "long";
+import * as HieroProto from "@hiero-ledger/proto";
 
 describe("TransactionReceipt", function () {
     it("[from|to]Bytes()", function () {
@@ -47,6 +48,8 @@ describe("TransactionReceipt", function () {
         );
         const serials = [Long.fromNumber(15)];
         const registeredNodeId = Long.fromNumber(16, true);
+        const topicRunningHashVersion = Long.fromNumber(3, true);
+        const blockNumber = Long.fromNumber(17, true);
 
         const receipt = TransactionReceipt.fromBytes(
             new TransactionReceipt({
@@ -67,6 +70,8 @@ describe("TransactionReceipt", function () {
                 duplicates: [],
                 children: [],
                 registeredNodeId,
+                topicRunningHashVersion,
+                blockNumber,
             }).toBytes(),
         )._toProtobuf();
 
@@ -100,6 +105,12 @@ describe("TransactionReceipt", function () {
         expect(receipt.receipt.registeredNodeId.toString()).to.equal(
             registeredNodeId.toString(),
         );
+        expect(receipt.receipt.topicRunningHashVersion.toString()).to.equal(
+            topicRunningHashVersion.toString(),
+        );
+        expect(receipt.receipt.blockNumber.value.toString()).to.equal(
+            blockNumber.toString(),
+        );
         expect(receipt.duplicateTransactionReceipts).to.deep.equal([]);
         expect(receipt.childTransactionReceipts).to.deep.equal([]);
     });
@@ -132,6 +143,8 @@ describe("TransactionReceipt", function () {
         const serials = [Long.fromNumber(15)];
         const registeredNodeId = Long.fromNumber(16, true);
         const nodeId = Long.fromNumber(1234);
+        const topicRunningHashVersion = Long.fromNumber(3, true);
+        const blockNumber = Long.fromNumber(42, true);
 
         const receipt = new TransactionReceipt({
             status,
@@ -152,6 +165,8 @@ describe("TransactionReceipt", function () {
             children: [],
             registeredNodeId,
             nodeId,
+            topicRunningHashVersion,
+            blockNumber,
         });
         const child = new TransactionReceipt({
             status,
@@ -164,11 +179,51 @@ describe("TransactionReceipt", function () {
         receipt.duplicates.push(child);
 
         const expectedJSON = JSON.parse(
-            `{"status":"OK","accountId":"0.0.1","filedId":"0.0.2","contractId":"0.0.3","topicId":"0.0.3","tokenId":"0.0.4","scheduleId":"0.0.5","exchangeRate":{"hbars":6,"cents":7,"expirationTime":"1973-11-25T17:31:44.000Z","exchangeRateInCents":1.1666666666666667},"nextExchangeRate":{"hbars":2,"cents":1,"expirationTime":"1973-11-25T17:31:44.000Z","exchangeRateInCents":0.5},"topicSequenceNumber":"9","topicRunningHash":"0a","totalSupply":"11","scheduledTransactionId":"0.0.12@13.000000014","serials":["15"],"duplicates":[{"status":"OK","accountId":"0.0.1","filedId":"0.0.2","contractId":"0.0.3","topicId":"0.0.3","tokenId":null,"scheduleId":null,"exchangeRate":null,"nextExchangeRate":null,"topicSequenceNumber":null,"topicRunningHash":null,"totalSupply":null,"scheduledTransactionId":null,"serials":[],"duplicates":[],"children":[],"registeredNodeId":null,"nodeId":null}],"children":[{"status":"OK","accountId":"0.0.1","filedId":"0.0.2","contractId":"0.0.3","topicId":"0.0.3","tokenId":null,"scheduleId":null,"exchangeRate":null,"nextExchangeRate":null,"topicSequenceNumber":null,"topicRunningHash":null,"totalSupply":null,"scheduledTransactionId":null,"serials":[],"duplicates":[],"children":[],"registeredNodeId":null,"nodeId":null}],"registeredNodeId":"16","nodeId":"1234"}`,
+            `{"status":"OK","accountId":"0.0.1","filedId":"0.0.2","contractId":"0.0.3","topicId":"0.0.3","tokenId":"0.0.4","scheduleId":"0.0.5","exchangeRate":{"hbars":6,"cents":7,"expirationTime":"1973-11-25T17:31:44.000Z","exchangeRateInCents":1.1666666666666667},"nextExchangeRate":{"hbars":2,"cents":1,"expirationTime":"1973-11-25T17:31:44.000Z","exchangeRateInCents":0.5},"topicSequenceNumber":"9","topicRunningHash":"0a","totalSupply":"11","scheduledTransactionId":"0.0.12@13.000000014","serials":["15"],"duplicates":[{"status":"OK","accountId":"0.0.1","filedId":"0.0.2","contractId":"0.0.3","topicId":"0.0.3","tokenId":null,"scheduleId":null,"exchangeRate":null,"nextExchangeRate":null,"topicSequenceNumber":null,"topicRunningHash":null,"totalSupply":null,"scheduledTransactionId":null,"serials":[],"duplicates":[],"children":[],"registeredNodeId":null,"nodeId":null,"topicRunningHashVersion":null,"blockNumber":null}],"children":[{"status":"OK","accountId":"0.0.1","filedId":"0.0.2","contractId":"0.0.3","topicId":"0.0.3","tokenId":null,"scheduleId":null,"exchangeRate":null,"nextExchangeRate":null,"topicSequenceNumber":null,"topicRunningHash":null,"totalSupply":null,"scheduledTransactionId":null,"serials":[],"duplicates":[],"children":[],"registeredNodeId":null,"nodeId":null,"topicRunningHashVersion":null,"blockNumber":null}],"registeredNodeId":"16","nodeId":"1234","topicRunningHashVersion":"3","blockNumber":"42"}`,
         );
 
         const resultJSON = JSON.parse(JSON.stringify(receipt));
         expect(resultJSON).to.deep.equal(expectedJSON);
+    });
+
+    it("reads topicRunningHashVersion and blockNumber from protobuf bytes", function () {
+        const bytes = HieroProto.proto.TransactionGetReceiptResponse.encode({
+            receipt: {
+                status: HieroProto.proto.ResponseCodeEnum.SUCCESS,
+                topicID: { shardNum: 0, realmNum: 0, topicNum: 1234 },
+                topicSequenceNumber: Long.fromNumber(7),
+                topicRunningHash: new Uint8Array(48).fill(1),
+                topicRunningHashVersion: Long.fromNumber(3),
+                blockNumber: { value: Long.fromNumber(98765) },
+            },
+        }).finish();
+
+        const receipt = TransactionReceipt.fromBytes(bytes);
+        expect(receipt.topicRunningHashVersion.toString()).to.equal("3");
+        expect(receipt.blockNumber.toString()).to.equal("98765");
+        expect(receipt.toJSON().topicRunningHashVersion).to.equal("3");
+        expect(receipt.toJSON().blockNumber).to.equal("98765");
+
+        const decoded = HieroProto.proto.TransactionGetReceiptResponse.decode(
+            receipt.toBytes(),
+        ).receipt;
+        expect(decoded.topicRunningHashVersion.toString()).to.equal("3");
+        expect(decoded.blockNumber.value.toString()).to.equal("98765");
+    });
+
+    it("leaves blockNumber null when the receipt has none", function () {
+        const bytes = HieroProto.proto.TransactionGetReceiptResponse.encode({
+            receipt: { status: HieroProto.proto.ResponseCodeEnum.SUCCESS },
+        }).finish();
+
+        const receipt = TransactionReceipt.fromBytes(bytes);
+        expect(receipt.blockNumber).to.be.null;
+        expect(receipt.toJSON().blockNumber).to.be.null;
+        expect(
+            HieroProto.proto.TransactionGetReceiptResponse.decode(
+                receipt.toBytes(),
+            ).receipt.blockNumber,
+        ).to.be.null;
     });
 
     it("toJSON() with missing fields", function () {
@@ -177,7 +232,7 @@ describe("TransactionReceipt", function () {
             status,
         });
 
-        const expectedJSON = `{"status":"OK","accountId":null,"filedId":null,"contractId":null,"topicId":null,"tokenId":null,"scheduleId":null,"exchangeRate":null,"nextExchangeRate":null,"topicSequenceNumber":null,"topicRunningHash":null,"totalSupply":null,"scheduledTransactionId":null,"serials":[],"duplicates":[],"children":[],"registeredNodeId":null,"nodeId":null}`;
+        const expectedJSON = `{"status":"OK","accountId":null,"filedId":null,"contractId":null,"topicId":null,"tokenId":null,"scheduleId":null,"exchangeRate":null,"nextExchangeRate":null,"topicSequenceNumber":null,"topicRunningHash":null,"totalSupply":null,"scheduledTransactionId":null,"serials":[],"duplicates":[],"children":[],"registeredNodeId":null,"nodeId":null,"topicRunningHashVersion":null,"blockNumber":null}`;
         const expectedJSONParsed = JSON.parse(expectedJSON);
 
         const resultJSON = JSON.parse(JSON.stringify(receipt));
