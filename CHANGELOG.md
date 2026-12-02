@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 -   The browser build's SHA-384 digest no longer throws `ReferenceError: window is not defined` in Web Workers, Service Workers and other runtimes without `window`; it now uses `globalThis.crypto`. [#4856](https://github.com/hiero-ledger/hiero-sdk-js/issues/4856)
 -   `EthereumTransactionDataEip7702` now encodes the `chainId`, `nonce`, `yParity`, `r` and `s` of each authorization as minimal integers in `toBytes()` and `sign()`, like the outer `r` and `s`. Before, an authorization `r` or `s` with a leading zero byte was sent padded to 32 bytes, so Ethereum tools recovered a different sender from the transaction signature. [#4898](https://github.com/hiero-ledger/hiero-sdk-js/issues/4898)
+-   `EntityIdHelper.aliasToEvmAddress()` now throws for an ed25519 or ECDSA key alias instead of returning the encoded key bytes as an address. [#4926](https://github.com/hiero-ledger/hiero-sdk-js/issues/4926)
 
 # v2.92.0-beta.1
 

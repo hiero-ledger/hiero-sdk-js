@@ -569,14 +569,14 @@ export function aliasToEvmAddress(alias) {
     if (!bytes) {
         return null;
     }
-    try {
-        HieroProto.proto.Key.decode(bytes);
+    // An EVM address alias is always 20 bytes, while a key alias is a
+    // protobuf-encoded Key (34 bytes for ed25519, 35 for ECDSA secp256k1).
+    if (bytes.length !== 20) {
         throw new Error(
             "The alias is created with ed25519 or ECDSASecp256k1 account. Please use aliasToPublicKey!",
         );
-    } catch {
-        return toHexString(bytes);
     }
+    return toHexString(bytes);
 }
 
 /**
