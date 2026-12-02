@@ -74,6 +74,21 @@ describe("EntityIdHelper", function () {
         expect(result).to.eql(evmAddress);
     });
 
+    it("should error on key alias to evm address", function () {
+        // An ed25519 key alias is not a hollow-account EVM address, so
+        // aliasToEvmAddress must reject it instead of returning the raw
+        // protobuf-encoded key bytes as if they were an address.
+        const alias = "CIQBOMQE74WV37E4XU7GJAJJUP727KUVABF7KY2QF5IC5JIEPZUFK3I";
+        let errorThrown = false;
+        try {
+            EntityIdHelper.aliasToEvmAddress(alias);
+        } catch (_) {
+            errorThrown = true;
+        }
+
+        expect(errorThrown).to.be.true;
+    });
+
     it("should serialize ed25519 public key to alias", function () {
         const alias = "CIQBOMQE74WV37E4XU7GJAJJUP727KUVABF7KY2QF5IC5JIEPZUFK3I";
         const publicKey =
