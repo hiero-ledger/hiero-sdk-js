@@ -124,9 +124,7 @@ class EvmHookStorageSlot extends EvmHookStorageUpdate {
                         : undefined,
             });
         }
-        throw new Error(
-            "EvmHookStorageSlot must have storage_slot set",
-        );
+        throw new Error("EvmHookStorageSlot must have storage_slot set");
     }
 
     /**
