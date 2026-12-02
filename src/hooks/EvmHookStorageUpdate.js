@@ -124,9 +124,7 @@ class EvmHookStorageSlot extends EvmHookStorageUpdate {
                         : undefined,
             });
         }
-        throw new Error(
-            "EvmHookStorageSlot._fromProtobuf must be implemented by a subclass",
-        );
+        throw new Error("EvmHookStorageSlot must have storage_slot set");
     }
 
     /**
