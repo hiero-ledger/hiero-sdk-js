@@ -115,7 +115,7 @@ jobs:
 
       - name: Prepare Hiero Solo
         id: solo
-        uses: hiero-ledger/hiero-solo-action@dd84e95ece32d42071c945214571099ffbed9cf2 # 0.27.0
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
         with:
           installMirrorNode: true
           soloVersion: v0.91.0
@@ -239,7 +239,7 @@ jobs:
 
       - name: Prepare Hiero Solo
         id: solo
-        uses: hiero-ledger/hiero-solo-action@dd84e95ece32d42071c945214571099ffbed9cf2 # 0.27.0
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
         with:
           installMirrorNode: true
           soloVersion: v0.91.0
@@ -487,7 +487,7 @@ jobs:
 
       - name: Prepare Hiero Solo
         id: solo
-        uses: hiero-ledger/hiero-solo-action@dd84e95ece32d42071c945214571099ffbed9cf2 # 0.27.0
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
         with:
           installMirrorNode: true
           soloVersion: v0.91.0
@@ -642,7 +642,7 @@ jobs:
 
       - name: Prepare Hiero Solo
         id: solo
-        uses: hiero-ledger/hiero-solo-action@dd84e95ece32d42071c945214571099ffbed9cf2 # 0.27.0
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
         with:
           installMirrorNode: true
           soloVersion: v0.91.0
