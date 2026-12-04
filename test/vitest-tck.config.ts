@@ -5,7 +5,10 @@ export default defineConfig({
         watch: false,
         globals: true,
         environment: "node",
-        include: ["test/unit/node/ClprTckAdapter.js"],
+        include: [
+            "test/unit/node/ClprTckAdapter.js",
+            "test/unit/node/TckMirrorNodeRestUrl.js",
+        ],
         testTimeout: 120000,
         isolate: true,
     },
