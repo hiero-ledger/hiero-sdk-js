@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+-   `ContractId.equals()` now returns true for two IDs with the same shard, realm and num and no EVM address. Before, it returned false for them, even when an ID was compared with itself, which also made `ContractNonceInfo.equals()` return false. [#4848](https://github.com/hiero-ledger/hiero-sdk-js/issues/4848)
 -   `Cache.mnemonicFromString` now returns the function set by `setMnemonicFromString()` without overflowing the stack. [#4817](https://github.com/hiero-ledger/hiero-sdk-js/issues/4817)
 -   `TransactionReceipt` now keeps `topicRunningHashVersion` (field 9) and `blockNumber` (field 17, the block that contains the transaction). Both were dropped when a receipt was decoded, and `toBytes()` wrote `topicRunningHashVersion` back as `0`. They are also in `toJSON()`. `blockNumber` needs the next `@hiero-ledger/proto` release: the published 2.32.1 doesn't have field 17. [#4832](https://github.com/hiero-ledger/hiero-sdk-js/issues/4832)
 -   Preserve all-serial NFT allowance revocations when rebuilding an allowance approval transaction from bytes. [#4821](https://github.com/hiero-ledger/hiero-sdk-js/issues/4821)
