@@ -12,6 +12,7 @@ export default defineConfig({
             "test/unit/browser/*",
             "test/unit/utils/*",
             "test/unit/node/ClprTckAdapter.js",
+            "test/unit/node/TckMirrorNodeRestUrl.js",
         ],
         testTimeout: 120000,
         isolate: true,

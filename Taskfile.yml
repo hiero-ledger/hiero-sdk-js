@@ -189,7 +189,7 @@ tasks:
         cmds:
             - npx vitest --config=test/vitest-node.config.ts {{.CLI_ARGS}}
     "test:unit:tck":
-        desc: Build the SDK, install TCK dependencies and run the CLPR adapter tests
+        desc: Build the SDK, install TCK dependencies and run the TCK server tests
         cmds:
             - task: build:compile
             - cd tck && npm ci
