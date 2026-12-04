@@ -249,6 +249,40 @@ describe("ContractId", function () {
                 .null;
         });
     });
+    describe("equals()", function () {
+        it("returns true for two IDs with the same shard, realm and num", function () {
+            expect(
+                ContractId.fromString("1.2.3").equals(
+                    ContractId.fromString("1.2.3"),
+                ),
+            ).to.be.true;
+        });
+
+        it("returns false when the num is different", function () {
+            expect(
+                ContractId.fromString("1.2.3").equals(
+                    ContractId.fromString("1.2.4"),
+                ),
+            ).to.be.false;
+        });
+
+        it("returns true for two IDs with the same EVM address", function () {
+            expect(
+                ContractId.fromEvmAddress(0, 0, evmAddress).equals(
+                    ContractId.fromEvmAddress(0, 0, evmAddress),
+                ),
+            ).to.be.true;
+        });
+
+        it("returns false when only one ID has an EVM address", function () {
+            expect(
+                ContractId.fromEvmAddress(0, 0, evmAddress).equals(
+                    ContractId.fromString("0.0.0"),
+                ),
+            ).to.be.false;
+        });
+    });
+
     describe("toBytes() / fromBytes()", function () {
         const nonLongZeroAddress = "742d35cc6634c0532925a3b844bc454e4438f44e";
 
