@@ -274,6 +274,18 @@ describe("ContractId", function () {
             ).to.be.true;
         });
 
+        it("returns false when the EVM addresses are different", function () {
+            expect(
+                ContractId.fromEvmAddress(0, 0, evmAddress).equals(
+                    ContractId.fromEvmAddress(
+                        0,
+                        0,
+                        "0000000000000000000000000000000000000001",
+                    ),
+                ),
+            ).to.be.false;
+        });
+
         it("returns false when only one ID has an EVM address", function () {
             expect(
                 ContractId.fromEvmAddress(0, 0, evmAddress).equals(
