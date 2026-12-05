@@ -595,7 +595,7 @@ describe("AccountUpdate", function () {
         }
     });
 
-    it.skip("should error with insufficent tx fee when a large expiration time is set", async function () {
+    it.skip("should error with insufficient tx fee when a large expiration time is set", async function () {
         const { accountId, newKey: key1 } = await createAccount(env.client);
 
         expect(accountId).to.not.be.null;

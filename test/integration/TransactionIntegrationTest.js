@@ -669,7 +669,7 @@ describe("TransactionIntegration", function () {
                     transactionFromBytes._transactionIds.isEmpty,
                 ).to.be.equal(true);
 
-                // 4. Set node accoutn ids
+                // 4. Set node account ids
                 const nodeAccountId = new AccountId(3);
                 transactionFromBytes.setNodeAccountIds([nodeAccountId]);
                 expect(
