@@ -128,7 +128,7 @@ This example behaves the same way as the React Native example.
 -   When running the examples, you can use any network of your choice. These examples are designed to demonstrate how a feature is intended to work and are optimized to function on any network you prefer.
 -   Unit tests do not require environment variables.
 
-See the [Solo Setup Guide](./SOLO_SETUP.md) for detailed instructions on setting up your local development environment.
+See the [Solo Quick Reference](./SOLO_QUICK_REFERENCE.md) for detailed instructions on setting up your local development environment.
 
 ## How to get my account keys and IDs?
 
@@ -147,7 +147,7 @@ For additional test accounts (Alice, Bob, Treasury, etc.), you can create them m
 solo ledger account create --generate-ecdsa-key --deployment solo-deployment --dev
 ```
 
-See the [Solo Setup Guide](./SOLO_SETUP.md) for more details.
+See the [Solo Quick Reference](./SOLO_QUICK_REFERENCE.md) for more details.
 
 ### Testnet and previewnet
 
@@ -162,7 +162,7 @@ To run the examples on the testnet, you can obtain your account keys and IDs fro
 -   Always use the `task install` command to install dependencies. Avoid manual installation with npm or yarn, as it can lead to configuration problems.
 -   Make sure Docker is running before starting Solo.
 
-For more troubleshooting help, see the [Solo Setup Guide](./SOLO_SETUP.md#troubleshooting).
+For more troubleshooting help, see the [Solo Quick Reference](./SOLO_QUICK_REFERENCE.md#quick-troubleshooting).
 
 ## Should I have multiple .env files like .env.local, .env.production, .envdevelopment etc?
 

@@ -20,7 +20,7 @@ The [bug][label-bug] label is used to track bugs.
 
 -   `task:latest`https://taskfile.dev/
 -   `pnpm:latest` https://github.com/pnpm/pnpm
--   `node:16` https://nodejs.org/
+-   `node:22.12` or newer https://nodejs.org/
 
 ### Before Submitting a Bug Report
 
@@ -97,7 +97,7 @@ For complete system requirements, see the [official Solo documentation](https://
    task solo:teardown
    ```
 
-For detailed setup instructions and troubleshooting, see the [Solo Setup Guide](./manual/SOLO_SETUP.md).
+For detailed setup instructions and troubleshooting, see the [Solo Quick Reference](./manual/SOLO_QUICK_REFERENCE.md).
 
 **Note:** Some examples may also work with Solo running locally. Check the specific example's documentation.
 
@@ -177,9 +177,9 @@ Before submitting your pull request, refer to the pull request readiness checkli
 -   [ ] Git commit message is detailed and includes context behind the change
 -   [ ] If the change is related to an existing Bug Report or Feature Request, please include its issue number
 
-**Note:** Integration tests require Solo to be running. See the [Solo Setup Guide](./manual/SOLO_SETUP.md) for setup instructions.
+**Note:** Integration tests require Solo to be running. See the [Solo Quick Reference](./manual/SOLO_QUICK_REFERENCE.md) for setup instructions.
 
-To contribute, please fork the GitHub repository and submit a pull request to the `develop` branch.
+To contribute, please fork the GitHub repository and submit a pull request to the `main` branch.
 
 ### Getting Your Pull Request Merged
 
