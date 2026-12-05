@@ -140,4 +140,28 @@ describe("NetworkVersionInfo", function () {
 
         expect(info.toBytes()).to.deep.equal(expected);
     });
+
+    it("fromBytes keeps pre and build on both versions", function () {
+        const raw = HieroProto.proto.SemanticVersion.decode(
+            HieroProto.proto.SemanticVersion.encode({
+                major: 0,
+                minor: 58,
+                patch: 3,
+                pre: "rc.1",
+                build: "abc123",
+            }).finish(),
+        );
+
+        const info = NetworkVersionInfo.fromBytes(
+            HieroProto.proto.NetworkGetVersionInfoResponse.encode({
+                hapiProtoVersion: raw,
+                hederaServicesVersion: raw,
+            }).finish(),
+        );
+
+        expect(info.protobufVersion.pre).to.equal("rc.1");
+        expect(info.protobufVersion.build).to.equal("abc123");
+        expect(info.servicesVersion.pre).to.equal("rc.1");
+        expect(info.servicesVersion.build).to.equal("abc123");
+    });
 });
