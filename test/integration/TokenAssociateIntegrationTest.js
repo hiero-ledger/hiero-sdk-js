@@ -244,7 +244,7 @@ describe("TokenAssociate", function () {
                 }
             });
 
-            it("should contain sent balance when transfering FT to account with manual token association", async function () {
+            it("should contain sent balance when transferring FT to account with manual token association", async function () {
                 const tokenId = await createFungibleToken(
                     env.client,
                     (transaction) => {
@@ -280,7 +280,7 @@ describe("TokenAssociate", function () {
                 );
             });
 
-            it("should contain sent balance when transfering NFT to account with manual token association", async function () {
+            it("should contain sent balance when transferring NFT to account with manual token association", async function () {
                 const tokenId = await createNonFungibleToken(env.client);
 
                 const tokenAssociateTransaction =
@@ -325,7 +325,7 @@ describe("TokenAssociate", function () {
         });
 
         describe("Unlimited Auto Associations", function () {
-            it("receiver should contain FTs when transfering to account with unlimited auto associations", async function () {
+            it("receiver should contain FTs when transferring to account with unlimited auto associations", async function () {
                 const tokenId1 = await createFungibleToken(
                     env.client,
                     (transaction) => {
@@ -387,7 +387,7 @@ describe("TokenAssociate", function () {
                 expect(newTokenBalance2.toInt()).to.equal(TRANSFER_AMOUNT);
             });
 
-            it("receiver should contain NFTs when transfering to account with unlimited auto associations", async function () {
+            it("receiver should contain NFTs when transferring to account with unlimited auto associations", async function () {
                 const tokenId1 = await createNonFungibleToken(env.client);
 
                 const tokenId2 = await createNonFungibleToken(env.client);
