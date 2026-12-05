@@ -315,7 +315,7 @@ task test:integration
 task solo:pause
 ```
 
-For detailed setup instructions, troubleshooting, and advanced usage, see the [Solo Setup Guide](./manual/SOLO_SETUP.md).
+For detailed setup instructions, troubleshooting, and advanced usage, see the [Solo Quick Reference](./manual/SOLO_QUICK_REFERENCE.md).
 
 ### Prerequisites
 
@@ -324,10 +324,10 @@ Before setting up Solo, ensure you have:
 -   Docker Desktop (or Docker Engine)
 -   Kind (Kubernetes in Docker)
 -   kubectl
--   Node.js v18+ (comes with npm)
+-   Node.js 22.12 or newer (comes with npm)
 -   Solo CLI installed globally: `npm install -g @hashgraph/solo@latest`
 
-See the [Solo Setup Guide](./manual/SOLO_SETUP.md#prerequisites) for installation instructions.
+See the [official Solo documentation](https://solo.hiero.org/docs/simple-solo-setup/system-readiness/) for installation instructions.
 
 ## Running Tests
 
@@ -377,7 +377,7 @@ These tests validate that the SDK can correctly handle node address changes and 
 
 1. Verify Solo services are running: `task solo:status`
 2. For dynamic address book test failures, ensure you're using dual-node setup and `/etc/hosts` is configured
-3. Check the troubleshooting section in the [Solo Setup Guide](./manual/SOLO_SETUP.md#troubleshooting)
+3. Check the troubleshooting section in the [Solo Quick Reference](./manual/SOLO_QUICK_REFERENCE.md#quick-troubleshooting)
 4. Try a complete reset: `task solo:teardown && task solo:setup`
 
 ## Contributing
