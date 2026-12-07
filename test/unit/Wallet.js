@@ -129,7 +129,7 @@ describe("Wallet", function () {
             expect(wallet.accountId.toString()).toBe(ACCOUNT_ID.toString());
         });
         it("should throw an error if no private key is provided", function () {
-            // Without private key, no funcionalities are provided at all
+            // Without private key, no functionalities are provided at all
             expect(() =>
                 walletBuilder({ accountId: ACCOUNT_ID, privateKey: null }),
             ).toThrow(TypeError);

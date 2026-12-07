@@ -96,7 +96,7 @@ const getDescription = (extremum, bitSize, inputType, methodType) => {
         case EXTREMUM.MAX:
             return `should return the right max ${methodType}${bitSize} value [${inputType}]`;
         default:
-            return "An error occured.";
+            return "An error occurred.";
     }
 };
 

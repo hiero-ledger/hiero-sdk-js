@@ -135,7 +135,7 @@ describe("ContractCreate", function () {
         }
     });
 
-    it("should error when contructor parameters are not set", async function () {
+    it("should error when constructor parameters are not set", async function () {
         const operatorKey = env.operatorKey.publicKey;
 
         let response = await new FileCreateTransaction()
