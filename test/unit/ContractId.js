@@ -280,7 +280,7 @@ describe("ContractId", function () {
                     ContractId.fromEvmAddress(
                         0,
                         0,
-                        "0000000000000000000000000000000000000001",
+                        "0011223344556677889900112233445577889901",
                     ),
                 ),
             ).to.be.false;
