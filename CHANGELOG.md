@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 -   `PublicKey.toBytesRawUncompressed()` returns ECDSA secp256k1 64-byte `x || y`. [#4578](https://github.com/hiero-ledger/hiero-sdk-js/issues/4578)
 -   `HookEntityId.setAccountId()` and the `accountId` constructor prop now accept a string such as `"0.0.123"` as well as an `AccountId`. The id is stored as a copy, like in the other `setAccountId()` setters. [#3789](https://github.com/hiero-ledger/hiero-sdk-js/issues/3789)
 -   `BadEntityIdError` is now exported from the SDK entry point, so code can check `err instanceof BadEntityIdError` when `validateChecksum()` finds a wrong checksum. Before, the class was only reachable through an internal path. [#4823](https://github.com/hiero-ledger/hiero-sdk-js/issues/4823)
+-   `TokenId.equals()` returns `true` when two token IDs have the same shard, realm and num. Like `equals()` in the Java SDK, it ignores the checksum. [#4862](https://github.com/hiero-ledger/hiero-sdk-js/issues/4862)
 
 ### Changed
 

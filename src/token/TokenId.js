@@ -181,4 +181,16 @@ export default class TokenId {
             [other.shard, other.realm, other.num],
         );
     }
+
+    /**
+     * @param {TokenId} other
+     * @returns {boolean}
+     */
+    equals(other) {
+        return (
+            this.shard.eq(other.shard) &&
+            this.realm.eq(other.realm) &&
+            this.num.eq(other.num)
+        );
+    }
 }
