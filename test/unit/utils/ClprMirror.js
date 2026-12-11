@@ -26,5 +26,5 @@ export const connectorRow = () => ({
     in_flight_message_count: "18446744073709551615",
     slash_count: 0,
     created_timestamp: "1726874345.123456789",
-    status: "ACTIVE",
+    deleted: false,
 });
