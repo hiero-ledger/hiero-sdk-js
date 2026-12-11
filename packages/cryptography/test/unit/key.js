@@ -458,4 +458,57 @@ describe("PrivateKey", function () {
             /invalid DER encoding for ECDSA private key/,
         );
     });
+
+    it("generateED25519Async() returns a new ED25519 key", async function () {
+        const key = await PrivateKey.generateED25519Async();
+        const other = await PrivateKey.generateED25519Async();
+
+        expect(key._type).to.equal("ED25519");
+        expect(key.toStringRaw()).to.not.equal(other.toStringRaw());
+    });
+
+    it("generateECDSAAsync() returns a new ECDSA key", async function () {
+        const key = await PrivateKey.generateECDSAAsync();
+        const other = await PrivateKey.generateECDSAAsync();
+
+        expect(key._type).to.equal("secp256k1");
+        expect(key.toStringRaw()).to.not.equal(other.toStringRaw());
+    });
+
+    it("generateAsync() returns a new ED25519 key", async function () {
+        const key = await PrivateKey.generateAsync();
+
+        expect(key._type).to.equal("ED25519");
+    });
+
+    it("isDerivable() returns false for a key read from a string", function () {
+        const key = PrivateKey.fromStringED25519(
+            PrivateKey.generateED25519().toStringRaw(),
+        );
+
+        expect(key.isDerivable()).to.be.false;
+        expect(key._chainCode).to.be.null;
+    });
+
+    it("isDerivable() returns false for a generated ECDSA key", function () {
+        expect(PrivateKey.generateECDSA().isDerivable()).to.be.false;
+    });
+
+    it("isDerivable() returns true for a generated ED25519 key", function () {
+        // Ed25519PrivateKey.generate() also creates a random chain code.
+        const key = PrivateKey.generateED25519();
+
+        expect(key.isDerivable()).to.be.true;
+        expect(key._chainCode).to.have.length(32);
+    });
+
+    it("isDerivable() returns true for a key from a mnemonic", async function () {
+        const mnemonic = await Mnemonic.fromString(
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        );
+        const key = await mnemonic.toStandardEd25519PrivateKey("", 0);
+
+        expect(key.isDerivable()).to.be.true;
+        expect(key._chainCode).to.have.length(32);
+    });
 });
