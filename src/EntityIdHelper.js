@@ -569,14 +569,20 @@ export function aliasToEvmAddress(alias) {
     if (!bytes) {
         return null;
     }
+    let isKey = false;
     try {
         HieroProto.proto.Key.decode(bytes);
+        isKey = true;
+    } catch {
+        // The bytes are not a protobuf-encoded Key, so this is a hollow
+        // account alias that wraps a raw EVM address.
+    }
+    if (isKey) {
         throw new Error(
             "The alias is created with ed25519 or ECDSASecp256k1 account. Please use aliasToPublicKey!",
         );
-    } catch {
-        return toHexString(bytes);
     }
+    return toHexString(bytes);
 }
 
 /**
