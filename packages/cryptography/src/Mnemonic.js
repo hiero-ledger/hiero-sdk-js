@@ -354,9 +354,6 @@ export default class Mnemonic {
                 );
             }
 
-            // FIXME: calculate checksum and compare
-            // https://github.com/bitcoinjs/bip39/blob/master/ts_src/index.ts#L112
-
             const bits = this.words
                 .map((word) => {
                     return bip39Words
