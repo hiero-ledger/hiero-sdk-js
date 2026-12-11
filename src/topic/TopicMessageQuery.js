@@ -8,6 +8,7 @@ import TopicId from "./TopicId.js";
 import Long from "long";
 import Timestamp from "../Timestamp.js";
 import { RST_STREAM } from "../Executable.js";
+import GrpcStatus from "../grpc/GrpcStatus.js";
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
@@ -148,20 +149,12 @@ export default class TopicMessageQuery {
                     // Retry on `NOT_FOUND`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`, and conditionally on `INTERNAL`
                     // if the message matches the right regex.
                     switch (error.code) {
-                        // INTERNAL
-
-                        case 13:
+                        case GrpcStatus.Internal._code:
                             return RST_STREAM.test(error.details.toString());
-                        // NOT_FOUND
-
-                        case 5:
-                        // RESOURCE_EXHAUSTED
-                        // eslint-disable-next-line no-fallthrough
-                        case 8:
-                        // UNAVAILABLE
-                        // eslint-disable-next-line no-fallthrough
-                        case 14:
-                        case 17:
+                        case GrpcStatus.NotFound._code:
+                        case GrpcStatus.ResourceExhausted._code:
+                        case GrpcStatus.Unavailable._code:
+                        case GrpcStatus.Timeout._code:
                             return true;
                         default:
                             return false;
@@ -543,11 +536,10 @@ export default class TopicMessageQuery {
         }
 
         switch (error.code) {
-            // INTERNAL
-            case 13:
+            case GrpcStatus.Internal._code:
                 return RST_STREAM.test(error.details.toString());
-            // UNAVAILABLE, which is also how an HTTP 504 is reported
-            case 14:
+            // An HTTP 504 is also reported as UNAVAILABLE.
+            case GrpcStatus.Unavailable._code:
                 return true;
             default:
                 return false;
