@@ -123,6 +123,30 @@ describe("TopicId", function () {
             }
         });
     });
+
+    describe("equals()", function () {
+        it("returns true for two IDs with the same shard, realm and num", function () {
+            expect(
+                TopicId.fromString("1.2.3").equals(TopicId.fromString("1.2.3")),
+            ).to.be.true;
+        });
+
+        it("returns false when the shard, realm or num is different", function () {
+            const id = TopicId.fromString("1.2.3");
+
+            expect(id.equals(TopicId.fromString("9.2.3"))).to.be.false;
+            expect(id.equals(TopicId.fromString("1.9.3"))).to.be.false;
+            expect(id.equals(TopicId.fromString("1.2.9"))).to.be.false;
+        });
+
+        it("ignores the checksum", function () {
+            expect(
+                TopicId.fromString("0.0.123-vfmkw").equals(
+                    TopicId.fromString("0.0.123"),
+                ),
+            ).to.be.true;
+        });
+    });
 });
 
 describe("deprecated", function () {
