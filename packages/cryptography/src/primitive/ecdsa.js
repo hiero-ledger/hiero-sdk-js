@@ -51,19 +51,6 @@ export function fromBytes(data) {
 }
 
 /**
- * @param {Uint8Array} data
- * @returns {Uint8Array}
- */
-
-/**
- *
- * @param data
- */
-export function getFullPublicKey(data) {
-    return secp256k1.getPublicKey(data, false);
-}
-
-/**
  * @param {Uint8Array} keydata
  * @param {Uint8Array} message
  * @returns {Uint8Array}
