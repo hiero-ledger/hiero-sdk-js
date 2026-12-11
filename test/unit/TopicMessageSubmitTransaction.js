@@ -34,11 +34,9 @@ describe("TopicMessageSubmitTransaction", function () {
         const topicMessageSubmitTransaction =
             new TopicMessageSubmitTransaction();
 
-        try {
-            topicMessageSubmitTransaction.setMessage();
-        } catch (error) {
-            expect(error.message).to.eql(util.REQUIRE_NON_NULL_ERROR);
-        }
+        expect(() => topicMessageSubmitTransaction.setMessage()).to.throw(
+            util.REQUIRE_NON_NULL_ERROR,
+        );
     });
 
     it("setMessage should throw error when passed non string/Uint8Array message", function () {
@@ -47,13 +45,9 @@ describe("TopicMessageSubmitTransaction", function () {
         const topicMessageSubmitTransaction =
             new TopicMessageSubmitTransaction();
 
-        try {
-            topicMessageSubmitTransaction.setMessage(message);
-        } catch (error) {
-            expect(error.message).to.eql(
-                util.REQUIRE_STRING_OR_UINT8ARRAY_ERROR,
-            );
-        }
+        expect(() =>
+            topicMessageSubmitTransaction.setMessage(message),
+        ).to.throw(util.REQUIRE_STRING_OR_UINT8ARRAY_ERROR);
     });
 
     it("setMessage should not throw error when passed valid string message", function () {
