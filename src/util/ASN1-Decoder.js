@@ -1,4 +1,9 @@
-/* eslint-disable @typescript-eslint/no-unsafe-return */
+/**
+ * One decoded ASN.1 element: an integer, an octet string, a bit string,
+ * an object identifier, or a sequence of further elements.
+ * @typedef {{integer: number} | {pkey: Uint8Array} | {unusedBits: number, pubkey: Uint8Array} | {oid: string} | unknown[]} ASN1Element
+ */
+
 /**
  * A class to decode ASN.1 encoded data, typically used for parsing cryptographic key data.
  * @class
@@ -158,11 +163,12 @@ export class ASN1Decoder {
     /**
      * Reads a sequence from the ASN.1 data.
      * @private
-     * @returns {Array<any>} Array of decoded items in the sequence.
+     * @returns {ASN1Element[]} Array of decoded items in the sequence.
      */
     readSequence() {
         const length = this.readLength();
         const endPos = this.pos + length;
+        /** @type {ASN1Element[]} */
         const items = []; // this would better be map or obj
         while (this.pos < endPos) {
             items.push(this.read());
@@ -173,7 +179,7 @@ export class ASN1Decoder {
 
     /**
      * Reads and decodes the next ASN.1 element.
-     * @returns {any} The decoded ASN.1 element.
+     * @returns {ASN1Element} The decoded ASN.1 element.
      * @throws {Error} If an unsupported type is encountered.
      */
     read() {
