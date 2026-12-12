@@ -36,7 +36,7 @@
   ],
   "dependencies": {
     "long": "5.3.2",
-    "protobufjs": "8.6.6"
+    "protobufjs": "8.8.0"
   },
   "devDependencies": {
     "@babel/cli": "8.0.6",
