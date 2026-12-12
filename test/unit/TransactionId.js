@@ -232,6 +232,44 @@ describe("TransactionId", function () {
         );
     });
 
+    describe("compare()", function () {
+        it("returns 0 for two IDs with the same account and valid start", function () {
+            expect(
+                TransactionId.fromString("0.0.5@100.200").compare(
+                    TransactionId.fromString("0.0.5@100.200"),
+                ),
+            ).to.equal(0);
+        });
+
+        it("compares the account ID first", function () {
+            const lower = TransactionId.fromString("0.0.5@900.0");
+            const higher = TransactionId.fromString("0.0.6@100.0");
+
+            expect(lower.compare(higher)).to.equal(-1);
+            expect(higher.compare(lower)).to.equal(1);
+        });
+
+        it("compares the valid start when the account IDs are equal", function () {
+            const earlier = TransactionId.fromString("0.0.5@100.200");
+            const later = TransactionId.fromString("0.0.5@100.300");
+
+            expect(earlier.compare(later)).to.equal(-1);
+            expect(later.compare(earlier)).to.equal(1);
+        });
+    });
+
+    it("toString() throws when the account ID and the valid start are missing", function () {
+        expect(() => new TransactionId(null, null).toString()).to.throw(
+            "neither `accountId` nor `validStart` are set",
+        );
+    });
+
+    it("_fromProtobuf() throws when the account ID and the valid start are missing", function () {
+        expect(() => TransactionId._fromProtobuf({})).to.throw(
+            "Neither `nonce` or `accountID` and `transactionValidStart` are set",
+        );
+    });
+
     describe("fromString() validation", function () {
         const malformed = [
             "0.0.3",
