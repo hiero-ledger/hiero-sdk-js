@@ -3,6 +3,32 @@ import { Client } from "../../src/index.js";
 import BadEntityIdError from "../../src/BadEntityIdError.js";
 
 describe("ScheduleId", function () {
+    describe("equals()", function () {
+        it("returns true for two IDs with the same shard, realm and num", function () {
+            expect(
+                ScheduleId.fromString("1.2.3").equals(
+                    ScheduleId.fromString("1.2.3"),
+                ),
+            ).to.be.true;
+        });
+
+        it("returns false when the shard, realm or num is different", function () {
+            const id = ScheduleId.fromString("1.2.3");
+
+            expect(id.equals(ScheduleId.fromString("9.2.3"))).to.be.false;
+            expect(id.equals(ScheduleId.fromString("1.9.3"))).to.be.false;
+            expect(id.equals(ScheduleId.fromString("1.2.9"))).to.be.false;
+        });
+
+        it("ignores the checksum", function () {
+            expect(
+                ScheduleId.fromString("0.0.123-vfmkw").equals(
+                    ScheduleId.fromString("0.0.123"),
+                ),
+            ).to.be.true;
+        });
+    });
+
     describe("fromString()", function () {
         it("should parse valid entity IDs", function () {
             expect(ScheduleId.fromString("0.0.123").toString()).to.equal(
