@@ -50,7 +50,7 @@ export default class MirrorNodeClprChannelQuery {
         const id = hex.encode(this.#channelId);
         const row = await query(
             client,
-            `/clpr/channels?channel.id=eq:0x${id}`,
+            `/clpr/channels?channel.id=0x${id}`,
             "channels",
             Status.ClprChannelNotFound,
             requestTimeout,
