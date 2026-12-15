@@ -49,6 +49,71 @@ describe("Timestamp", function () {
         expect(timestamp.nanos.toInt()).to.be.eql(999999998);
     });
 
+    it("fromDate() reads a Date", function () {
+        const timestamp = Timestamp.fromDate(
+            new Date("2024-01-02T03:04:05.678Z"),
+        );
+
+        expect(timestamp.seconds.toString()).to.equal("1704164645");
+        expect(timestamp.nanos.toString()).to.equal("678000000");
+    });
+
+    it("fromDate() reads a date string", function () {
+        const timestamp = Timestamp.fromDate("2024-01-02T03:04:05.678Z");
+
+        expect(timestamp.seconds.toString()).to.equal("1704164645");
+        expect(timestamp.nanos.toString()).to.equal("678000000");
+    });
+
+    it("fromDate() rejects a value that is not a number, string or Date", function () {
+        expect(() => Timestamp.fromDate(true)).to.throw(
+            TypeError,
+            "invalid type 'boolean' for 'data', expected 'Date'",
+        );
+    });
+
+    describe("compare()", function () {
+        it("returns 0 for two equal timestamps", function () {
+            expect(
+                new Timestamp(5, 100).compare(new Timestamp(5, 100)),
+            ).to.equal(0);
+        });
+
+        it("compares the seconds first", function () {
+            expect(new Timestamp(4, 999).compare(new Timestamp(5, 0))).to.equal(
+                -1,
+            );
+            expect(new Timestamp(5, 0).compare(new Timestamp(4, 999))).to.equal(
+                1,
+            );
+        });
+
+        it("compares the nanos when the seconds are equal", function () {
+            expect(
+                new Timestamp(5, 100).compare(new Timestamp(5, 200)),
+            ).to.equal(-1);
+            expect(
+                new Timestamp(5, 200).compare(new Timestamp(5, 100)),
+            ).to.equal(1);
+        });
+
+        it("sorts a list of timestamps from oldest to newest", function () {
+            const timestamps = [
+                new Timestamp(3, 0),
+                new Timestamp(1, 5),
+                new Timestamp(1, 2),
+            ];
+
+            timestamps.sort((a, b) => a.compare(b));
+
+            expect(timestamps.map((timestamp) => timestamp.toString())).to.eql([
+                "1.000000002",
+                "1.000000005",
+                "3.000000000",
+            ]);
+        });
+    });
+
     describe("generate", function () {
         // every test starts a minute later than the last one, so the
         // timestamps of one test never collide with those of another
