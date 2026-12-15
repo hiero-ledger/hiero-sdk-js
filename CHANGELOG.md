@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 -   `BadEntityIdError` is now exported from the SDK entry point, so code can check `err instanceof BadEntityIdError` when `validateChecksum()` finds a wrong checksum. Before, the class was only reachable through an internal path. [#4823](https://github.com/hiero-ledger/hiero-sdk-js/issues/4823)
 -   `TokenId.equals()` returns `true` when two token IDs have the same shard, realm and num. Like `equals()` in the Java SDK, it ignores the checksum. [#4862](https://github.com/hiero-ledger/hiero-sdk-js/issues/4862)
 -   `FileId.equals()` returns `true` when two file IDs have the same shard, realm and num. Like `equals()` in the Java SDK, it ignores the checksum. [#4863](https://github.com/hiero-ledger/hiero-sdk-js/issues/4863)
+-   `ScheduleId.equals()` returns `true` when two schedule IDs have the same shard, realm and num. Like `equals()` in the Java SDK, it ignores the checksum. [#4865](https://github.com/hiero-ledger/hiero-sdk-js/issues/4865)
 
 ### Changed
 
