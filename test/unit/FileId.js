@@ -150,6 +150,30 @@ describe("FileId", function () {
         });
     });
 
+    describe("equals()", function () {
+        it("returns true for two IDs with the same shard, realm and num", function () {
+            expect(
+                FileId.fromString("1.2.3").equals(FileId.fromString("1.2.3")),
+            ).to.be.true;
+        });
+
+        it("returns false when the shard, realm or num is different", function () {
+            const id = FileId.fromString("1.2.3");
+
+            expect(id.equals(FileId.fromString("9.2.3"))).to.be.false;
+            expect(id.equals(FileId.fromString("1.9.3"))).to.be.false;
+            expect(id.equals(FileId.fromString("1.2.9"))).to.be.false;
+        });
+
+        it("ignores the checksum", function () {
+            expect(
+                FileId.fromString("0.0.123-vfmkw").equals(
+                    FileId.fromString("0.0.123"),
+                ),
+            ).to.be.true;
+        });
+    });
+
     describe("fromString()", function () {
         it("should parse valid entity IDs", function () {
             expect(FileId.fromString("0.0.123").toString()).to.equal("0.0.123");
