@@ -817,7 +817,7 @@ describe("CLPR mirror TCK adapter", function () {
             modifiedTimestamp: "1726874345.123456789",
         });
         expect(transport.requests[0].url).toContain(
-            `/clpr/channels?channel.id=eq:0x${CHANNEL}`,
+            `/clpr/channels?channel.id=0x${CHANNEL}`,
         );
 
         const adminKey = new sdk.KeyList([signer.publicKey], 1);
@@ -854,7 +854,7 @@ describe("CLPR mirror TCK adapter", function () {
             createdTimestamp: "1726874345.123456789",
         });
         expect(transport.requests[1].url).toContain(
-            `/clpr/channels/0x${CHANNEL}/connectors?connector.id=eq:0x${CONNECTOR}&status=eq:ACTIVE`,
+            `/clpr/channels/0x${CHANNEL}/connectors?connector.id=0x${CONNECTOR}`,
         );
     });
 

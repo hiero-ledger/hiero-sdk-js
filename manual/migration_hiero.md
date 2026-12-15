@@ -44,7 +44,7 @@ import {
     Client,
     AccountId,
     PrivateKey,
-    AccountBalanceQuery
+    TransferTransaction
 } from "@hashgraph/sdk";
 ```
 
@@ -54,7 +54,7 @@ import {
     Client,
     AccountId,
     PrivateKey,
-    AccountBalanceQuery
+    TransferTransaction
 } from "@hiero-ledger/sdk";
 ```
 
@@ -62,12 +62,12 @@ import {
 
 **Before:**
 ```javascript
-const { Client, AccountBalanceQuery } = require("@hashgraph/sdk");
+const { Client, TransferTransaction } = require("@hashgraph/sdk");
 ```
 
 **After:**
 ```javascript
-const { Client, AccountBalanceQuery } = require("@hiero-ledger/sdk");
+const { Client, TransferTransaction } = require("@hiero-ledger/sdk");
 ```
 
 ### 4. Update Browser CDN References

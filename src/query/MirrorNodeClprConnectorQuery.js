@@ -3,12 +3,13 @@
 import MirrorNodeClprConnector from "../clpr/MirrorNodeClprConnector.js";
 import { query } from "../clpr/mirror.js";
 import * as hex from "../encoding/hex.js";
+import MirrorNodeStatusError from "../MirrorNodeStatusError.js";
 import Status from "../Status.js";
 import { requireUint8ArrayLength } from "../util.js";
 
 /**
  * Read one active Connector on a Channel through the shared mirror REST transport.
- * Deregistered/banned rows are retained by the mirror as DELETED and are excluded.
+ * Deleted rows are retained by the mirror and treated as not found.
  * A not-found result can be transient while the mirror ingests a new Connector.
  */
 export default class MirrorNodeClprConnectorQuery {
@@ -73,7 +74,7 @@ export default class MirrorNodeClprConnectorQuery {
         const connectorId = hex.encode(this.#connectorId);
         const row = await query(
             client,
-            `/clpr/channels/0x${channelId}/connectors?connector.id=eq:0x${connectorId}&status=eq:ACTIVE`,
+            `/clpr/channels/0x${channelId}/connectors?connector.id=0x${connectorId}`,
             "connectors",
             Status.ClprConnectorNotFound,
             requestTimeout,
@@ -86,6 +87,20 @@ export default class MirrorNodeClprConnectorQuery {
             throw new Error(
                 "CLPR mirror response: IDs do not match the requested Connector",
             );
+        }
+        if (row.deleted === true) {
+            throw new MirrorNodeStatusError(
+                { status: Status.ClprConnectorNotFound },
+                `CLPR Connector 0x${connectorId} on Channel 0x${channelId} is deleted`,
+            );
+        }
+        if (row.deleted != null && typeof row.deleted !== "boolean") {
+            throw new Error(
+                "CLPR mirror response: 'deleted' must be a boolean",
+            );
+        }
+        if (row.deleted == null && row.status !== "ACTIVE") {
+            throw new Error("CLPR mirror response: Connector must be ACTIVE");
         }
         return connector;
     }

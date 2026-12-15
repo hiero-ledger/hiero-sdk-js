@@ -38,9 +38,6 @@ export default class MirrorNodeClprConnector {
      * @param {Record<string, unknown>} json
      */
     constructor(json) {
-        if (json.status !== "ACTIVE") {
-            throw new Error("CLPR mirror response: Connector must be ACTIVE");
-        }
         this.#channelId = bytes(json.channel_id, "channel_id", 32);
         this.#connectorId = bytes(json.connector_id, "connector_id", 32);
         this.#connectorContractId =

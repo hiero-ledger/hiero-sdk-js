@@ -53,7 +53,7 @@ console.log(channel.status.toString(), channel.nextMessageId.toString());
 console.log(connector.lockedStake.toTinybars().toString());
 ```
 
-Replace the example IDs with entities created by the integration. These queries make one known-ID request, do not paginate or request historical state, and use the shared mirror HTTP retry/deadline policy. The Connector query requests `status=eq:ACTIVE` to exclude retained deleted rows. Empty results produce CLPR not-found statuses and may reflect ingestion lag. HTTP 404 is a route/HTTP failure, not proof that an entity is absent. Malformed, multiple or mismatched rows fail explicitly.
+Replace the example IDs with entities created by the integration. These queries make one known-ID request, do not paginate or request historical state, and use the shared mirror HTTP retry/deadline policy. The Connector query treats a row with `deleted: true` as `CLPR_CONNECTOR_NOT_FOUND`. Empty results produce CLPR not-found statuses and may reflect ingestion lag. HTTP 404 is a route/HTTP failure, not proof that an entity is absent. Malformed, multiple or mismatched rows fail explicitly.
 
 Counters are unsigned `Long`, stake is `Hbar`, and timestamps retain nanoseconds. Contract IDs, the verifier fingerprint and the trust anchor ID are `null` when the mirror node returns null. The mirror node reads only a contract's number, so a contract set by EVM address can come back as null. Convert counters/stake to decimal strings when crossing JSON boundaries. Typed bytes, contract IDs and compound keys are returned as detached copies.
 

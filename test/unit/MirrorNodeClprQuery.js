@@ -66,8 +66,8 @@ for (const kind of ["Channel", "Connector"]) {
             expect(fake.requests).toHaveLength(1);
             expect(fake.requests[0].url).toBe(
                 isChannel
-                    ? `${BASE}/clpr/channels?channel.id=eq:0x${CHANNEL}`
-                    : `${BASE}/clpr/channels/0x${CHANNEL}/connectors?connector.id=eq:0x${CONNECTOR}&status=eq:ACTIVE`,
+                    ? `${BASE}/clpr/channels?channel.id=0x${CHANNEL}`
+                    : `${BASE}/clpr/channels/0x${CHANNEL}/connectors?connector.id=0x${CONNECTOR}`,
             );
             expect(hex.encode(result.channelId)).toBe(CHANNEL);
             expect(result.createdTimestamp.nanos.toString()).toBe(
@@ -125,6 +125,47 @@ for (const kind of ["Channel", "Connector"]) {
             );
             expect(error.message).toContain("ingestion");
         });
+
+        if (!isChannel) {
+            it("reports a deleted Connector as not found", async function () {
+                fake.handler = () =>
+                    jsonResponse(200, {
+                        connectors: [{ ...connectorRow(), deleted: true }],
+                    });
+                await expect(create().execute(client)).rejects.toMatchObject({
+                    name: "MirrorNodeStatusError",
+                    status: Status.ClprConnectorNotFound,
+                });
+            });
+
+            it("rejects a malformed deletion flag", async function () {
+                fake.handler = () =>
+                    jsonResponse(200, {
+                        connectors: [{ ...connectorRow(), deleted: "false" }],
+                    });
+                await expect(create().execute(client)).rejects.toThrow(
+                    "'deleted' must be a boolean",
+                );
+            });
+
+            it.each(["ACTIVE", "PENDING", "DELETED", null])(
+                "validates legacy Connector status %s when deleted is absent",
+                async function (status) {
+                    const row = { ...connectorRow(), status };
+                    delete row.deleted;
+                    fake.handler = () =>
+                        jsonResponse(200, { connectors: [row] });
+                    const result = create().execute(client);
+                    if (status === "ACTIVE") {
+                        await expect(result).resolves.toBeInstanceOf(
+                            MirrorNodeClprConnector,
+                        );
+                    } else {
+                        await expect(result).rejects.toThrow("ACTIVE");
+                    }
+                },
+            );
+        }
 
         it("preserves HTTP404 as a route failure, distinct from an empty result", async function () {
             fake.handler = () =>
@@ -256,18 +297,6 @@ describe("MirrorNodeClpr models", function () {
             expect(() =>
                 MirrorNodeClprChannel._fromJson({ ...channelRow(), status }),
             ).toThrow("status");
-        },
-    );
-
-    it.each(["PENDING", "DELETED", null])(
-        "rejects non-active Connector status %s",
-        function (status) {
-            expect(() =>
-                MirrorNodeClprConnector._fromJson({
-                    ...connectorRow(),
-                    status,
-                }),
-            ).toThrow("ACTIVE");
         },
     );
 
