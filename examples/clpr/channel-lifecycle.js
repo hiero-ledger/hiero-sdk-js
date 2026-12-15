@@ -21,14 +21,20 @@ import { applyMaxTransactionFee } from "./transaction-fee.js";
 
 dotenv.config();
 
-/** @param {string} name */
+/**
+ * @param {string} name
+ * @returns {string}
+ */
 function setting(name) {
     const value = process.env[name];
     if (!value) throw new Error(`Environment variable ${name} is required.`);
     return value;
 }
 
-/** @param {string} name */
+/**
+ * @param {string} name
+ * @returns {Buffer}
+ */
 function readHex(name) {
     const value = setting(name);
     if (!/^(?:[\da-f]{2})+$/i.test(value)) {
@@ -37,6 +43,7 @@ function readHex(name) {
     return Buffer.from(value, "hex");
 }
 
+/** Creates the Channel and optionally deletes it. */
 async function main() {
     const channelId = readHex("CLPR_CHANNEL_ID");
     const client = clientForName(setting("HEDERA_NETWORK"));

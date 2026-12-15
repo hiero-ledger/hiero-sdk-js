@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-# Unreleased
+# v2.92.0-beta.1
+
+This prerelease supports the one-step CLPR v0.2 flow used for EAP and Mirror Node testing. The channel creation API may change as CLIP-0003 is finalized.
 
 ### Added
 
@@ -25,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+-   CLPR Mirror lookups now send bare Channel and Connector ID filters and treat deleted Connectors as not found. [#4883](https://github.com/hiero-ledger/hiero-sdk-js/pull/4883)
 -   `SemanticVersion` now keeps the `pre` (field 4) and `build` (field 5) strings, so the `protobufVersion` and `servicesVersion` of a `NetworkVersionInfo` no longer lose them when decoded, and `toBytes()` no longer writes them back as empty strings. Both default to `""` and are left out of the protobuf when empty, so a version without them encodes to the same bytes as before. `SemanticVersion.toString()` returns `major.minor.patch`, followed by `-pre` and `+build` when they are set; before, `String(version)` gave `"[object Object]"`. [#4843](https://github.com/hiero-ledger/hiero-sdk-js/issues/4843)
 -   `Cache.mnemonicFromString` now returns the function set by `setMnemonicFromString()` without overflowing the stack. [#4817](https://github.com/hiero-ledger/hiero-sdk-js/issues/4817)
 -   `TransactionReceipt` now keeps `topicRunningHashVersion` (field 9) and `blockNumber` (field 17, the block that contains the transaction). Both were dropped when a receipt was decoded, and `toBytes()` wrote `topicRunningHashVersion` back as `0`. They are also in `toJSON()`. `blockNumber` needs the next `@hiero-ledger/proto` release: the published 2.32.1 doesn't have field 17. [#4832](https://github.com/hiero-ledger/hiero-sdk-js/issues/4832)

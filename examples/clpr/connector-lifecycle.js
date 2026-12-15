@@ -21,12 +21,17 @@ import { applyMaxTransactionFee } from "./transaction-fee.js";
 
 dotenv.config();
 
+/**
+ * @param {string} name
+ * @returns {string}
+ */
 function setting(name) {
     const value = process.env[name];
     if (!value) throw new Error(`Environment variable ${name} is required.`);
     return value;
 }
 
+/** Creates the Connector and optionally deletes it. */
 async function main() {
     const channel = setting("CLPR_CHANNEL_ID");
     if (!/^[\da-f]{64}$/i.test(channel)) {

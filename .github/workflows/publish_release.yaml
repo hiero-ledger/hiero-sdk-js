@@ -454,7 +454,7 @@ jobs:
         if: ${{ env.DRY_RUN_ENABLED != 'true' }}
         with:
           tag: ${{ needs.validate-release.outputs.tag }}
-          prerelease: ${{ needs.validate-release.outputs.prerelease == 'true' }}
+          prerelease: ${{ needs.validate-release.outputs.sdk-prerelease == 'true' }}
           draft: false
           generateReleaseNotes: true
           skipIfReleaseExists: true
