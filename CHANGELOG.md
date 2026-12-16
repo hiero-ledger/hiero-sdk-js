@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# Unreleased
+
+### Fixed
+
+-   The browser build's SHA-384 digest no longer throws `ReferenceError: window is not defined` in Web Workers, Service Workers and other runtimes without `window`; it now uses `globalThis.crypto`. [#4856](https://github.com/hiero-ledger/hiero-sdk-js/issues/4856)
+
 # v2.92.0-beta.1
 
 This prerelease supports the one-step CLPR v0.2 flow used for EAP and Mirror Node testing. The channel creation API may change as CLIP-0003 is finalized.

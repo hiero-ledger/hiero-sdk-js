@@ -6,10 +6,13 @@
  */
 export async function digest(data) {
     // https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest
-    // This will be executed in a browser environment so the crypto object should be available if its
-    // in secure context.
+    // This runs in browser pages and also in Web Workers, Service Workers and other runtimes that
+    // load the browser build, where `window` is not defined, so use `globalThis`. The crypto object
+    // is only available in a secure context.
     const input =
         data.buffer instanceof ArrayBuffer ? data : new Uint8Array(data);
     // eslint-disable-next-line n/no-unsupported-features/node-builtins
-    return new Uint8Array(await window.crypto.subtle.digest("SHA-384", input));
+    return new Uint8Array(
+        await globalThis.crypto.subtle.digest("SHA-384", input),
+    );
 }
