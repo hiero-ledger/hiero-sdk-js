@@ -11,8 +11,8 @@ export async function digest(data) {
     // is only available in a secure context.
     const input =
         data.buffer instanceof ArrayBuffer ? data : new Uint8Array(data);
-    // eslint-disable-next-line n/no-unsupported-features/node-builtins
     return new Uint8Array(
+        // eslint-disable-next-line n/no-unsupported-features/node-builtins
         await globalThis.crypto.subtle.digest("SHA-384", input),
     );
 }
