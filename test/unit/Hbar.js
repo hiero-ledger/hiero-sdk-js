@@ -86,19 +86,25 @@ describe("Hbar", function () {
     });
 
     it('should throw error "Hbar in tinybars contains decimals"', function () {
-        let check = ["1.151 tℏ", "1.151 μℏ", "1.151", "-1.151", "+1.151"];
-
-        check.forEach((element) => {
-            try {
-                Hbar.fromString(element);
-            } catch (error) {
-                expect(
-                    error
-                        .toString()
-                        .includes("Hbar in tinybars contains decimals"),
-                ).to.equal(true);
-            }
+        // A part of a tinybar does not exist: 1.151 tℏ, and 1.151 μℏ = 115.1 tℏ.
+        ["1.151 tℏ", "1.151 μℏ"].forEach((element) => {
+            expect(() => Hbar.fromString(element)).to.throw(
+                "Hbar in tinybars contains decimals",
+            );
         });
+    });
+
+    it("should parse a decimal amount without a unit as hbar", function () {
+        // 1.151 ℏ = 115,100,000 tℏ, which is a whole number of tinybars.
+        expect(Hbar.fromString("1.151").toTinybars().toString()).to.equal(
+            "115100000",
+        );
+        expect(Hbar.fromString("-1.151").toTinybars().toString()).to.equal(
+            "-115100000",
+        );
+        expect(Hbar.fromString("+1.151").toTinybars().toString()).to.equal(
+            "115100000",
+        );
     });
 
     it("throws for an unknown unit in HbarUnit.fromString()", function () {
