@@ -511,4 +511,58 @@ describe("PrivateKey", function () {
         expect(key.isDerivable()).to.be.true;
         expect(key._chainCode).to.have.length(32);
     });
+
+    describe("getRecoveryId()", function () {
+        const signingKey = PrivateKey.fromStringECDSA(
+            "8776c6b831a1b61ac10dac0304a2843de4716f54b1919bb91a2685d0fe3f3048",
+        );
+        const ecdsaSignature = signingKey.sign(message);
+        it("should return recovery ID for the signing key", function () {
+            const r = ecdsaSignature.slice(0, 32);
+            const s = ecdsaSignature.slice(32, 64);
+            const recoveryId = signingKey.getRecoveryId(r, s, message);
+
+            expect(recoveryId).to.equal(1);
+        });
+
+        it("should reject ED25519 key", function () {
+            const r = signature.slice(0, 32);
+            const s = signature.slice(32, 64);
+
+            expect(() => privateKey.getRecoveryId(r, s, message)).to.throw(
+                "Invalid key type, must be ECDSA secp256k1.",
+            );
+        });
+
+        it("should reject an r component shorter than 32 bytes", function () {
+            const r = ecdsaSignature.slice(0, 31);
+            const s = ecdsaSignature.slice(32, 64);
+
+            expect(() => signingKey.getRecoveryId(r, s, message)).to.throw(
+                "Invalid signature components.",
+            );
+        });
+
+        it("should reject an s component shorter than 32 bytes", function () {
+            const r = ecdsaSignature.slice(0, 32);
+            const s = ecdsaSignature.slice(32, 63);
+
+            expect(() => signingKey.getRecoveryId(r, s, message)).to.throw(
+                "Invalid signature components.",
+            );
+        });
+
+        it("should throw when another ECDSA key signed the message", function () {
+            const otherKey = PrivateKey.fromStringECDSA(
+                "4c6c731ed7123a213eaf37dd72f19220b7005d243cfd52d080708ec5fe032b36",
+            );
+
+            const r = ecdsaSignature.slice(0, 32);
+            const s = ecdsaSignature.slice(32, 64);
+
+            expect(() => otherKey.getRecoveryId(r, s, message)).to.throw(
+                "Unexpected error: could not construct a recoverable key.",
+            );
+        });
+    });
 });
