@@ -178,4 +178,27 @@ describe("NftId", function () {
             expect(nftId.serial.toNumber()).to.equal(45);
         });
     });
+
+    describe("equals()", function () {
+        it("returns true for two IDs with the same token and serial", function () {
+            expect(
+                NftId.fromString("1.2.3/4").equals(NftId.fromString("1.2.3/4")),
+            ).to.be.true;
+        });
+
+        it("returns false when the token or serial is different", function () {
+            const id = NftId.fromString("1.2.3/4");
+
+            expect(id.equals(NftId.fromString("1.2.9/4"))).to.be.false;
+            expect(id.equals(NftId.fromString("1.2.3/5"))).to.be.false;
+        });
+
+        it("ignores the checksum of the token ID", function () {
+            expect(
+                NftId.fromString("0.0.123-vfmkw/1").equals(
+                    NftId.fromString("0.0.123/1"),
+                ),
+            ).to.be.true;
+        });
+    });
 });

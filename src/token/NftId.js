@@ -102,6 +102,19 @@ export default class NftId {
     }
 
     /**
+     * Returns `true` when both NFT IDs have the same token ID and serial
+     * number. The checksum of the token ID is ignored.
+     *
+     * @param {NftId} other
+     * @returns {boolean}
+     */
+    equals(other) {
+        return (
+            this.tokenId.equals(other.tokenId) && this.serial.eq(other.serial)
+        );
+    }
+
+    /**
      * @returns {string}
      */
     toString() {

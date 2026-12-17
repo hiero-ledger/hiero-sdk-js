@@ -4,7 +4,7 @@ import * as EntityIdHelper from "../EntityIdHelper.js";
 import Key from "../Key.js";
 import * as HieroProto from "@hiero-ledger/proto";
 import * as hex from "../encoding/hex.js";
-import { arrayEqual } from "../array.js";
+import { arrayEqual } from "../util.js";
 import Long from "long";
 import EvmAddress from "../EvmAddress.js";
 import {
