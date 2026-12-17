@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { PublicKey as PublicKeyCrypto } from "@hiero-ledger/cryptography";
-import { arrayEqual } from "./array.js";
+import { arrayEqual } from "./util.js";
 import Key from "./Key.js";
 import CACHE from "./Cache.js";
 
