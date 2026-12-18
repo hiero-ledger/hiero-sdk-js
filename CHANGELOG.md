@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 -   `NftId.equals()` returns `true` when two NFT IDs have the same token ID and serial number. Like `equals()` in the Java SDK, it ignores the checksum of the token ID. [#4867](https://github.com/hiero-ledger/hiero-sdk-js/issues/4867)
 
+### Fixed
+
+-   The browser build's SHA-384 digest no longer throws `ReferenceError: window is not defined` in Web Workers, Service Workers and other runtimes without `window`; it now uses `globalThis.crypto`. [#4856](https://github.com/hiero-ledger/hiero-sdk-js/issues/4856)
+
 # v2.92.0-beta.1
 
 This prerelease supports the one-step CLPR v0.2 flow used for EAP and Mirror Node testing. The channel creation API may change as CLIP-0003 is finalized.
