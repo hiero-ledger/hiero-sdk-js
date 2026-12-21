@@ -144,6 +144,26 @@ export default class EthereumTransactionDataEip7702 extends EthereumTransactionD
     }
 
     /**
+     * The authorization list with every integer field (chainId, nonce,
+     * yParity, r, s) in minimal form, as the outer r/s are encoded.
+     *
+     * @private
+     * @returns {AuthorizationItem[]}
+     */
+    _minimalAuthorizationList() {
+        return this.authorizationList.map(
+            ([chainId, address, nonce, yParity, r, s]) => [
+                this._toMinimalBytes(chainId),
+                address,
+                this._toMinimalBytes(nonce),
+                this._toMinimalBytes(yParity),
+                this._toMinimalBytes(r),
+                this._toMinimalBytes(s),
+            ],
+        );
+    }
+
+    /**
      * @returns {Uint8Array}
      */
     toBytes() {
@@ -157,7 +177,7 @@ export default class EthereumTransactionDataEip7702 extends EthereumTransactionD
             this.value,
             this.callData,
             this.accessList,
-            this.authorizationList,
+            this._minimalAuthorizationList(),
             this.recId,
             // r/s are signature scalars: encode minimally (no leading zero
             // bytes), or nodes reject the tx as a non-canonical integer.
@@ -184,7 +204,7 @@ export default class EthereumTransactionDataEip7702 extends EthereumTransactionD
             this.value,
             this.callData,
             this.accessList,
-            this.authorizationList,
+            this._minimalAuthorizationList(),
         ]);
 
         const { r, s, recoveryId } = this._signMessage(key, message);
