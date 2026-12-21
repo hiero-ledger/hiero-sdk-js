@@ -673,7 +673,7 @@ jobs:
       # feature the SDK does not have yet would otherwise turn this job red.
       - name: Run the TCK
         timeout-minutes: 20
-        uses: hiero-ledger/hiero-sdk-tck@c9e7169888d86be4793cde5932ce57d9450a9761 # v0.14.0
+        uses: hiero-ledger/hiero-sdk-tck@03d5c71897c56bfa5fd6dc3643a9c49bc406462b # v0.14.1
         with:
           artifact-name: tck-compatibility
           node-ip: 127.0.0.1:35211
