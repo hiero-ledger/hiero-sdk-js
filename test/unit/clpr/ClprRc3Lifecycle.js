@@ -8,7 +8,10 @@ import {
     ClprCreateConnectorTransaction,
     ClprDeleteChannelTransaction,
     ClprDeleteConnectorTransaction,
+    ContractId,
+    DelegateContractId,
     Hbar,
+    KeyList,
     PrivateKey,
     Transaction,
     TransactionId,
@@ -43,6 +46,59 @@ function rawTransactionWithData(data) {
 }
 
 describe("RC3 CLPR lifecycle", function () {
+    it("rejects invalid admin keys without replacing the previous key", function () {
+        const contract = new ContractId(7);
+        const transaction = new ClprCreateConnectorTransaction({
+            adminKey: contract,
+        });
+        const cycle = new KeyList();
+        cycle.push(cycle);
+        for (const key of [
+            new KeyList(),
+            KeyList.of(new KeyList()),
+            new KeyList([contract], 0),
+            new KeyList([contract], 2),
+            new KeyList([contract], 0.5),
+            new ContractId(0),
+            new DelegateContractId(0),
+            new ContractId(0, 0, 0, new Uint8Array(19)),
+            cycle,
+        ]) {
+            expect(() => transaction.setAdminKey(key)).to.throw(/adminKey/);
+            expect(transaction.adminKey.toString()).to.equal(
+                contract.toString(),
+            );
+        }
+    });
+
+    it("rejects invalid admin keys when decoding a Connector", function () {
+        for (const key of [
+            KeyList.of(new KeyList()),
+            new KeyList([new ContractId(7)], 2),
+            new ContractId(0, 0, 0, new Uint8Array(19)),
+        ]) {
+            const body = proto.TransactionBody.encode({
+                clprCreateConnector: { adminKey: key._toProtobufKey() },
+            }).finish();
+            expect(() =>
+                Transaction.fromBytes(rawTransactionWithData(body)),
+            ).to.throw(/adminKey/);
+        }
+    });
+
+    it("accepts a threshold with a shared sublist and an EVM contract", function () {
+        const shared = KeyList.of(
+            new ContractId(0, 0, 0, new Uint8Array(20).fill(1)),
+        );
+        const key = new KeyList([shared, shared], 2);
+        const transaction = new ClprCreateConnectorTransaction({
+            adminKey: key,
+        });
+        expect(transaction.adminKey._toProtobufKey()).to.deep.equal(
+            key._toProtobufKey(),
+        );
+    });
+
     it("round-trips the expected ID, verifier and opaque Channel proofs", function () {
         const proof = Uint8Array.of(0xff, 0x00, 0x80);
         const transaction = new ClprCreateChannelTransaction({
