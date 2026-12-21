@@ -56,6 +56,7 @@ describe("RC3 CLPR lifecycle", function () {
         for (const key of [
             new KeyList(),
             KeyList.of(new KeyList()),
+            KeyList.of(contract, null),
             new KeyList([contract], 0),
             new KeyList([contract], 2),
             new KeyList([contract], 0.5),
