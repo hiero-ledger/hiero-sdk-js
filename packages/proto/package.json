@@ -67,7 +67,7 @@
     "prettier": "3.0.3",
     "protobufjs-cli": "2.5.7",
     "replace-in-file": "9.0.0",
-    "semver": "7.3.8",
+    "semver": "7.8.6",
     "tmp": "0.2.7",
     "typescript": "5.9.3"
   },

@@ -382,7 +382,8 @@ describe("EthereumTransactionData", function () {
             expect(hex.encode(decodedAuth[1])).to.equal(
                 hex.encode(authContractAddress),
             );
-            expect(hex.encode(decodedAuth[2])).to.equal(hex.encode(authNonce));
+            // a zero nonce is encoded as an empty integer, not as 0x00
+            expect(hex.encode(decodedAuth[2])).to.equal("");
             expect(hex.encode(decodedAuth[3])).to.equal(
                 hex.encode(authYParity),
             );
@@ -1386,6 +1387,99 @@ describe("EthereumTransactionData", function () {
             expect(hex.encode(decoded.getR())).to.equal("05");
             expect(decoded.getS().length).to.equal(31);
             expect(decoded.getS()[0]).to.equal(0xab);
+        });
+
+        describe("EIP-7702 authorization r/s", function () {
+            const address = "7e3a9eaf9bcc39e2ffa38eb30bf7a93feacbc181";
+            const authR = hex.decode("00" + "11".repeat(31));
+            const authS = hex.decode("00" + "22".repeat(31));
+
+            function buildWith(authorizationList) {
+                return new EthereumTransactionDataEip7702({
+                    chainId: hex.decode("012a"),
+                    nonce: hex.decode("05"),
+                    maxPriorityGas: hex.decode("01"),
+                    maxGas: hex.decode("3b9aca00"),
+                    gasLimit: hex.decode("0186a0"),
+                    to: hex.decode(address),
+                    value: empty,
+                    callData: empty,
+                    accessList: [],
+                    authorizationList,
+                    recId: hex.decode("01"),
+                    r: hex.decode("33".repeat(32)),
+                    s: hex.decode("44".repeat(32)),
+                });
+            }
+
+            // The same transaction serialized by ethers, which encodes the
+            // authorization r/s as minimal integers.
+            const expected = Transaction.from({
+                type: 4,
+                chainId: 298n,
+                nonce: 5,
+                maxPriorityFeePerGas: 1n,
+                maxFeePerGas: 1000000000n,
+                gasLimit: 100000n,
+                to: `0x${address}`,
+                value: 0n,
+                data: "0x",
+                accessList: [],
+                authorizationList: [
+                    {
+                        chainId: 298n,
+                        address: `0x${address}`,
+                        nonce: 1n,
+                        signature: {
+                            r: hexlify(authR),
+                            s: hexlify(authS),
+                            yParity: 1,
+                        },
+                    },
+                ],
+                signature: {
+                    r: `0x${"33".repeat(32)}`,
+                    s: `0x${"44".repeat(32)}`,
+                    yParity: 1,
+                },
+            }).serialized;
+
+            it("trims leading zero bytes from an Authorization's r/s like ethers", function () {
+                const d = buildWith([]).addAuthorization(
+                    new Authorization(298, address, 1, 1, authR, authS),
+                );
+
+                expect(hexlify(d.toBytes())).to.equal(expected);
+            });
+
+            it("trims leading zero bytes from a raw authorization tuple's r/s like ethers", function () {
+                const d = buildWith([
+                    [
+                        hex.decode("012a"),
+                        hex.decode(address),
+                        hex.decode("01"),
+                        hex.decode("01"),
+                        authR,
+                        authS,
+                    ],
+                ]);
+
+                expect(hexlify(d.toBytes())).to.equal(expected);
+            });
+
+            it("signs the same authorization bytes that toBytes() sends", function () {
+                const key = PrivateKey.generateECDSA();
+                const d = buildWith([]).addAuthorization(
+                    new Authorization(298, address, 1, 1, authR, authS),
+                );
+
+                d.sign(key);
+
+                const sender = new Wallet("0x" + key.toStringRaw()).address;
+                expect(Transaction.from(hexlify(d.toBytes())).from).to.equal(
+                    sender,
+                );
+            });
         });
     });
     describe("ethers.js signature cross-check", function () {
