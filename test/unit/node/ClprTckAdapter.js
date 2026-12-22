@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Duplex } from "node:stream";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { proto } from "@hiero-ledger/proto";
 import Long from "long";
@@ -212,6 +213,74 @@ function decodeTransaction(signed) {
     );
 }
 
+// The shared contract lives in hiero-sdk-tck. Normal SDK tests need no sibling checkout.
+function sharedFixture(name, reviver) {
+    const dir = process.env.CLPR_TCK_FIXTURES;
+    if (!dir) return { cases: [] };
+    const file = join(dir, name);
+    const fixture = JSON.parse(readFileSync(file, "utf8"), reviver);
+    if (fixture.formatVersion !== 1 || !fixture.cases?.length) {
+        throw new Error("Unsupported or empty CLPR fixture: " + file);
+    }
+    return fixture;
+}
+
+function decodeProofField(field, value) {
+    switch (field) {
+        case "serviceAddress":
+        case "initialTrustAnchor":
+        case "initialTrustAnchorId":
+        case "tlsCertificate":
+        case "accountId":
+            return Buffer.from(value, "hex");
+        case "version":
+        case "maxGasPerMessage":
+        case "maxSyncBytes":
+            return Long.fromString(value, true);
+        case "seconds":
+            return Long.fromString(value);
+        default:
+            return value;
+    }
+}
+
+// Decode only the wire response, leaving the expected JSON untouched.
+const proofs = sharedFixture("proof-queries.json", (key, value) =>
+    key === "protobufResponse"
+        ? JSON.parse(JSON.stringify(value), decodeProofField)
+        : value,
+);
+
+// Keep integer tokens above 2^53 intact when jsonResponse serializes the HTTP body.
+const mirror = sharedFixture("mirror-lookups.json", (_key, value, context) =>
+    typeof value === "number" && !Number.isSafeInteger(value)
+        ? JSON.rawJSON(context.source)
+        : value,
+);
+
+function checkPayment(payment, expected) {
+    if (!payment?.signedTransactionBytes?.length) {
+        expect(expected.tinybars).toBe("0");
+        return;
+    }
+    const signed = proto.SignedTransaction.decode(
+        payment.signedTransactionBytes,
+    );
+    if (expected.signed) expect(Mocker.verifySignatures(signed)).toBe(true);
+    const transfers = proto.TransactionBody.decode(signed.bodyBytes)
+        .cryptoTransfer.transfers.accountAmounts;
+    const paid = transfers.reduce(
+        (total, { amount }) =>
+            amount.isPositive() ? total + BigInt(amount.toString()) : total,
+        0n,
+    );
+    if (expected.atLeastTinybars != null) {
+        expect(paid).toBeGreaterThanOrEqual(BigInt(expected.atLeastTinybars));
+    } else {
+        expect(paid).toBe(BigInt(expected.tinybars));
+    }
+}
+
 describe("CLPR TCK adapter", function () {
     let mock;
     let client;
@@ -288,6 +357,85 @@ describe("CLPR TCK adapter", function () {
             },
         });
         return { response, signed, body };
+    }
+
+    for (const {
+        id,
+        method,
+        params,
+        hapiResponses,
+        expected,
+    } of proofs.cases) {
+        it("shared fixture " + id, async function () {
+            const field =
+                method === "getClprEndpointManifest"
+                    ? "clprGetEndpointManifest"
+                    : "clprGetLedgerConfiguration";
+            const requests = [];
+            await connect(
+                hapiResponses.map((step) => ({
+                    call(request) {
+                        requests.push(request[field]);
+                        const answer = proofs.answers[step.answer];
+                        const header = {
+                            nodeTransactionPrecheckCode: 0,
+                            responseType: proto.ResponseType[step.responseType],
+                            cost: Long.fromString(
+                                step.costTinybars ?? "0",
+                                true,
+                            ),
+                        };
+                        if (!answer) return { [field]: { header } };
+                        return {
+                            [answer.protobufField]: {
+                                ...answer.protobufResponse,
+                                header,
+                                [answer.proofField]: Buffer.from(
+                                    step.proofHex,
+                                    "hex",
+                                ),
+                            },
+                        };
+                    },
+                })),
+            );
+            const response = await rpc(method, { ...params, sessionId });
+            expect(
+                requests.map(
+                    ({ header }) =>
+                        header.responseType ?? proto.ResponseType.ANSWER_ONLY,
+                ),
+            ).toEqual(
+                expected.requests.map((type) => proto.ResponseType[type]),
+            );
+            const rpcName =
+                method === "getClprEndpointManifest"
+                    ? "getEndpointManifest"
+                    : "getLedgerConfiguration";
+            expect(unaryRequests.mock.calls.map(([path]) => path)).toEqual(
+                expected.requests.map(() => "/proto.ClprService/" + rpcName),
+            );
+            if (expected.error) {
+                expect(response.error).toMatchObject({
+                    code: expected.error.code,
+                });
+                expect(response.error.data.message).toMatch(/exceeds max/i);
+                return;
+            }
+            const answer = proofs.answers[expected.result.answer];
+            expect(response.error).toBeUndefined();
+            expect(response.result).toEqual({
+                ...answer.jsonRpcResult,
+                [answer.proofField]: expected.result.proofHex,
+            });
+            const last = requests.at(-1);
+            if (expected.forManifestRecovery != null) {
+                expect(last.forManifestRecovery ?? false).toBe(
+                    expected.forManifestRecovery,
+                );
+            }
+            checkPayment(last.header.payment, expected.payment);
+        });
     }
 
     it("loads existing methods and runs the existing server without opening a socket", async function () {
@@ -795,6 +943,34 @@ describe("CLPR mirror TCK adapter", function () {
         registry.removeClient(sessionId);
         client.close();
     });
+
+    for (const { id, method, params, http, expected } of mirror.cases) {
+        it("shared fixture " + id, async function () {
+            if (http) {
+                transport.respond(
+                    jsonResponse(http.response.status, http.response.body),
+                );
+            }
+            const response = await rpc(method, { ...params, sessionId });
+            expect(
+                transport.requests.map((request) => {
+                    const url = new URL(request.url);
+                    return {
+                        method: request.method,
+                        target: url.pathname + url.search,
+                    };
+                }),
+            ).toEqual(
+                http ? [{ method: http.method, target: http.target }] : [],
+            );
+            if (expected.error) {
+                expect(response.error).toMatchObject(expected.error);
+            } else {
+                expect(response.error).toBeUndefined();
+                expect(response.result).toEqual(expected.result);
+            }
+        });
+    }
 
     it("exposes both mirror methods through the JSON-RPC server without a payer", async function () {
         transport.respond(jsonResponse(200, { channels: [channelRow()] }));
