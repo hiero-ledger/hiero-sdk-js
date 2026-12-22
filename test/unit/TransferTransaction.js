@@ -554,6 +554,170 @@ describe("TransferTransaction", function () {
         });
     });
 
+    describe("merging transfers for the same account", function () {
+        /**
+         * @param {number} hookId
+         * @returns {FungibleHookCall}
+         */
+        function hook(hookId) {
+            return new FungibleHookCall({
+                hookId: Long.fromNumber(hookId),
+                evmHookCall: new EvmHookCall({
+                    data: new Uint8Array([1, 2, 3]),
+                    gasLimit: Long.fromNumber(1000),
+                }),
+                type: FungibleHookType.PRE_TX_ALLOWANCE_HOOK,
+            });
+        }
+
+        it("keeps the hook when a hbar transfer with a hook merges into a plain one", function () {
+            const transaction = new TransferTransaction()
+                .addHbarTransfer(accountId1, -10)
+                .addHbarTransferWithHook(accountId1, -5, hook(5))
+                .addHbarTransfer(accountId2, 15);
+
+            const transfer = transaction.hbarTransfersList[0];
+            expect(transfer.amount.toTinybars().toString()).to.equal(
+                new Hbar(-15).toTinybars().toString(),
+            );
+            expect(transfer.hookCall).to.be.instanceOf(FungibleHookCall);
+            expect(transfer.hookCall.hookId.toString()).to.equal("5");
+
+            transaction
+                .setTransactionId(new TransactionId(accountId3, timestamp1))
+                .setNodeAccountIds([accountId4])
+                .freeze();
+
+            const data = transaction._makeTransactionData();
+            expect(data.transfers.accountAmounts[0].preTxAllowanceHook).to.not
+                .be.undefined;
+        });
+
+        it("keeps the hook when a plain hbar transfer merges into one with a hook", function () {
+            const transaction = new TransferTransaction()
+                .addHbarTransferWithHook(accountId1, -10, hook(5))
+                .addHbarTransfer(accountId1, -5);
+
+            const transfer = transaction.hbarTransfersList[0];
+            expect(transfer.amount.toTinybars().toString()).to.equal(
+                new Hbar(-15).toTinybars().toString(),
+            );
+            expect(transfer.hookCall.hookId.toString()).to.equal("5");
+        });
+
+        it("keeps the approval when an approved hbar transfer merges into a plain one", function () {
+            const transaction = new TransferTransaction()
+                .addHbarTransfer(accountId1, -10)
+                .addApprovedHbarTransfer(accountId1, -5);
+
+            expect(transaction.hbarTransfersList).to.have.lengthOf(1);
+            expect(transaction.hbarTransfersList[0].isApproved).to.be.true;
+        });
+
+        it("keeps the approval when a plain hbar transfer merges into an approved one", function () {
+            const transaction = new TransferTransaction()
+                .addApprovedHbarTransfer(accountId1, -10)
+                .addHbarTransfer(accountId1, -5);
+
+            expect(transaction.hbarTransfersList[0].isApproved).to.be.true;
+        });
+
+        it("keeps the hook when a token transfer with a hook merges into a plain one", function () {
+            const transaction = new TransferTransaction()
+                .addTokenTransfer(tokenId1, accountId1, -10)
+                .addTokenTransferWithHook(tokenId1, accountId1, -5, hook(5));
+
+            const transfer = transaction._tokenTransfers[0];
+            expect(transaction._tokenTransfers).to.have.lengthOf(1);
+            expect(transfer.amount.toString()).to.equal("-15");
+            expect(transfer.hookCall).to.be.instanceOf(FungibleHookCall);
+            expect(transfer.hookCall.hookId.toString()).to.equal("5");
+        });
+
+        it("keeps the hook when a plain token transfer merges into one with a hook", function () {
+            const transaction = new TransferTransaction()
+                .addTokenTransferWithHook(tokenId1, accountId1, -10, hook(5))
+                .addTokenTransfer(tokenId1, accountId1, -5);
+
+            const transfer = transaction._tokenTransfers[0];
+            expect(transfer.amount.toString()).to.equal("-15");
+            expect(transfer.hookCall.hookId.toString()).to.equal("5");
+        });
+
+        it("keeps the approval when an approved token transfer merges into a plain one", function () {
+            const transaction = new TransferTransaction()
+                .addTokenTransfer(tokenId1, accountId1, -10)
+                .addApprovedTokenTransfer(tokenId1, accountId1, -5);
+
+            expect(transaction._tokenTransfers).to.have.lengthOf(1);
+            expect(transaction._tokenTransfers[0].isApproved).to.be.true;
+        });
+
+        it("keeps the approval when a plain token transfer merges into an approved one", function () {
+            const transaction = new TransferTransaction()
+                .addApprovedTokenTransfer(tokenId1, accountId1, -10)
+                .addTokenTransfer(tokenId1, accountId1, -5);
+
+            expect(transaction._tokenTransfers[0].isApproved).to.be.true;
+        });
+
+        it("merges hbar transfers that carry the same hook", function () {
+            const transaction = new TransferTransaction()
+                .addHbarTransferWithHook(accountId1, -10, hook(5))
+                .addHbarTransferWithHook(accountId1, -5, hook(5));
+
+            const transfer = transaction.hbarTransfersList[0];
+            expect(transaction.hbarTransfersList).to.have.lengthOf(1);
+            expect(transfer.amount.toTinybars().toString()).to.equal(
+                new Hbar(-15).toTinybars().toString(),
+            );
+            expect(transfer.hookCall.hookId.toString()).to.equal("5");
+        });
+
+        it("throws when merging hbar transfers with different hooks", function () {
+            const transaction =
+                new TransferTransaction().addHbarTransferWithHook(
+                    accountId1,
+                    -10,
+                    hook(5),
+                );
+
+            expect(() =>
+                transaction.addHbarTransferWithHook(accountId1, -5, hook(6)),
+            ).to.throw(/conflicting hooks/);
+
+            // The failed merge must not change the existing transfer.
+            const transfer = transaction.hbarTransfersList[0];
+            expect(transfer.amount.toTinybars().toString()).to.equal(
+                new Hbar(-10).toTinybars().toString(),
+            );
+            expect(transfer.hookCall.hookId.toString()).to.equal("5");
+        });
+
+        it("throws when merging token transfers with different hooks", function () {
+            const transaction =
+                new TransferTransaction().addTokenTransferWithHook(
+                    tokenId1,
+                    accountId1,
+                    -10,
+                    hook(5),
+                );
+
+            expect(() =>
+                transaction.addTokenTransferWithHook(
+                    tokenId1,
+                    accountId1,
+                    -5,
+                    hook(6),
+                ),
+            ).to.throw(/conflicting hooks/);
+
+            const transfer = transaction._tokenTransfers[0];
+            expect(transfer.amount.toString()).to.equal("-10");
+            expect(transfer.hookCall.hookId.toString()).to.equal("5");
+        });
+    });
+
     describe("_validateChecksums", function () {
         let mainnet, testnet;
 
