@@ -46,7 +46,7 @@
         "prettier": "^3.7.1",
         "typedoc": "^0.28.15",
         "typescript": "^5.7.2",
-        "vite": "~8.3.5"
+        "vite": "~8.3.7"
     },
     "devDependencies": {
         "@eslint/compat": "^2.0.2",
