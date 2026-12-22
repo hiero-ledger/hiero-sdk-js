@@ -588,7 +588,7 @@ export default class TransactionRecord {
             prngBytes: record.prngBytes != null ? record.prngBytes : null,
             prngNumber: record.prngNumber != null ? record.prngNumber : null,
             evmAddress:
-                record.evmAddress != null
+                record.evmAddress != null && record.evmAddress.length > 0
                     ? EvmAddress.fromBytes(record.evmAddress)
                     : null,
             newPendingAirdrops: newPendingAirdrops,
