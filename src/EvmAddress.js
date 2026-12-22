@@ -36,9 +36,10 @@ export default class EvmAddress extends Key {
      * @throws {Error} If the input string is not the correct size
      */
     static fromString(evmAddress) {
-        evmAddress = evmAddress.startsWith("0x")
-            ? evmAddress.slice(2)
-            : evmAddress;
+        evmAddress =
+            evmAddress.startsWith("0x") || evmAddress.startsWith("0X")
+                ? evmAddress.slice(2)
+                : evmAddress;
 
         // Standard EVM address is 20 bytes which is 40 hex characters
         if (evmAddress.length !== 40) {
@@ -53,6 +54,9 @@ export default class EvmAddress extends Key {
      * @returns {EvmAddress}
      */
     static fromBytes(bytes) {
+        if (!(bytes instanceof Uint8Array) || bytes.length !== 20) {
+            throw new Error("Input EVM address bytes must be 20 bytes");
+        }
         return new EvmAddress(bytes);
     }
 
