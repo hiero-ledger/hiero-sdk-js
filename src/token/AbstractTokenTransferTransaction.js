@@ -138,6 +138,20 @@ export default class AbstractTokenTransferTransaction extends Transaction {
                 tokenTransfer.tokenId.compare(token) === 0 &&
                 tokenTransfer.accountId.compare(account) === 0
             ) {
+                // Merging must not silently drop a hook or an approval:
+                // carry both over, and refuse to pick between two
+                // different hooks for the same account.
+                if (hookCall != null) {
+                    if (tokenTransfer.hookCall == null) {
+                        tokenTransfer.hookCall = hookCall;
+                    } else if (!tokenTransfer.hookCall.equals(hookCall)) {
+                        throw new Error(
+                            "conflicting hooks for the same account transfer",
+                        );
+                    }
+                }
+                tokenTransfer.isApproved =
+                    tokenTransfer.isApproved || isApproved;
                 tokenTransfer.amount = tokenTransfer.amount.add(value);
                 tokenTransfer.expectedDecimals = expectedDecimals;
                 return this;
