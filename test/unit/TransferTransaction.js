@@ -718,6 +718,105 @@ describe("TransferTransaction", function () {
         });
     });
 
+    describe("mixed token and NFT transfers", function () {
+        const sender1 = new AccountId(0, 0, 100);
+        const sender2 = new AccountId(0, 0, 101);
+        const receiver1 = new AccountId(0, 0, 102);
+        const receiver2 = new AccountId(0, 0, 103);
+
+        const makeTransaction = (nftTransfers) => {
+            const transaction = new TransferTransaction()
+                .addTokenTransfer(new TokenId(0, 0, 9), sender1, -5)
+                .addTokenTransfer(new TokenId(0, 0, 9), receiver1, 5);
+
+            for (const [token, serial, sender, receiver] of nftTransfers) {
+                transaction.addNftTransfer(
+                    new NftId(new TokenId(0, 0, token), serial),
+                    sender,
+                    receiver,
+                );
+            }
+
+            return transaction;
+        };
+
+        const listTransfers = (transaction) =>
+            transaction
+                ._makeTransactionData()
+                .tokenTransfers.map(({ token, transfers, nftTransfers }) => ({
+                    token: token.tokenNum.toNumber(),
+                    amounts: transfers.map(({ amount }) => amount.toNumber()),
+                    nfts: nftTransfers.map((nft) => [
+                        nft.serialNumber.toNumber(),
+                        nft.senderAccountID.accountNum.toNumber(),
+                        nft.receiverAccountID.accountNum.toNumber(),
+                    ]),
+                }));
+
+        it("should list each token once when NFT serials interleave", function () {
+            const transaction = makeTransaction([
+                [1, 45, sender1, receiver1],
+                [1, 44, sender1, receiver1],
+                [2, 44, sender1, receiver1],
+            ]);
+
+            expect(listTransfers(transaction)).to.deep.equal([
+                {
+                    token: 1,
+                    amounts: [],
+                    nfts: [
+                        [44, 100, 102],
+                        [45, 100, 102],
+                    ],
+                },
+                { token: 2, amounts: [], nfts: [[44, 100, 102]] },
+                { token: 9, amounts: [-5, 5], nfts: [] },
+            ]);
+        });
+
+        it("should list each token once when an NFT token has two senders", function () {
+            const transaction = makeTransaction([
+                [1, 1, sender1, receiver1],
+                [2, 2, sender1, receiver1],
+                [1, 3, sender2, receiver1],
+            ]);
+
+            expect(listTransfers(transaction)).to.deep.equal([
+                {
+                    token: 1,
+                    amounts: [],
+                    nfts: [
+                        [1, 100, 102],
+                        [3, 101, 102],
+                    ],
+                },
+                { token: 2, amounts: [], nfts: [[2, 100, 102]] },
+                { token: 9, amounts: [-5, 5], nfts: [] },
+            ]);
+        });
+
+        it("should list each token once when an NFT token has two receivers", function () {
+            const transaction = makeTransaction([
+                [1, 1, sender1, receiver1],
+                [2, 2, sender1, receiver1],
+                [1, 3, sender1, receiver2],
+            ]);
+
+            expect(listTransfers(transaction)).to.deep.equal([
+                {
+                    token: 1,
+                    amounts: [],
+                    nfts: [
+                        [1, 100, 102],
+                        [3, 100, 103],
+                    ],
+                },
+                { token: 2, amounts: [], nfts: [[2, 100, 102]] },
+                { token: 9, amounts: [-5, 5], nfts: [] },
+            ]);
+        });
+    });
+
     describe("_validateChecksums", function () {
         let mainnet, testnet;
 

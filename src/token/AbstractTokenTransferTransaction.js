@@ -496,27 +496,19 @@ export default class AbstractTokenTransferTransaction extends Transaction {
                 const iTokenId = this._tokenTransfers[i].tokenId;
                 const jTokenId = this._nftTransfers[j].tokenId;
 
-                const last =
-                    tokenTransferList.length > 0
-                        ? tokenTransferList[tokenTransferList.length - 1]
-                        : null;
-                const lastTokenId = last != null ? last.tokenId : null;
-
-                if (
-                    last != null &&
-                    lastTokenId != null &&
-                    lastTokenId.compare(iTokenId) === 0
-                ) {
-                    last.transfers.push(this._tokenTransfers[i++]);
+                const iMatch = tokenTransferList.find(
+                    (transfer) => transfer.tokenId.compare(iTokenId) === 0,
+                );
+                if (iMatch != null) {
+                    iMatch.transfers.push(this._tokenTransfers[i++]);
                     continue;
                 }
 
-                if (
-                    last != null &&
-                    lastTokenId != null &&
-                    lastTokenId.compare(jTokenId) === 0
-                ) {
-                    last.nftTransfers.push(this._nftTransfers[j++]);
+                const jMatch = tokenTransferList.find(
+                    (transfer) => transfer.tokenId.compare(jTokenId) === 0,
+                );
+                if (jMatch != null) {
+                    jMatch.nftTransfers.push(this._nftTransfers[j++]);
                     continue;
                 }
 
