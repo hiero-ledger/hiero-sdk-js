@@ -272,7 +272,8 @@ export default class ContractId extends Key {
      * @returns {boolean}
      */
     equals(other) {
-        let evmAddresses = false;
+        // Two IDs without an EVM address match on shard, realm and num alone.
+        let evmAddresses = this.evmAddress == null && other.evmAddress == null;
         if (this.evmAddress != null && other.evmAddress != null) {
             evmAddresses = arrayEqual(this.evmAddress, other.evmAddress);
         }
