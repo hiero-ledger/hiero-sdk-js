@@ -192,20 +192,27 @@ export function fromStringSplitter(text) {
 }
 
 /**
- * Parse the entity number part of an entity ID string. The part must
- * consist of decimal digits only, otherwise `Long.fromString()` would
- * silently drop everything from the first non-digit on.
+ * Parse one number of an entity ID string. It must consist of decimal digits
+ * only and fit in a signed 64-bit integer. Otherwise `Long.fromString()` would
+ * silently drop everything from the first non-digit on, or wrap the number
+ * around, so that "18446744073709551617" becomes 1.
  *
  * @param {string} num
  * @param {string} text
  * @returns {Long}
  */
 export function parseEntityNum(num, text) {
-    if (!/^\d+$/.test(num)) {
+    const value = Long.fromString(num);
+
+    // A number that wrapped around no longer matches its digits.
+    if (
+        !/^\d+$/.test(num) ||
+        value.toString() !== num.replace(/^0+(?=\d)/, "")
+    ) {
         throw new Error(`failed to parse entity id: ${text}`);
     }
 
-    return Long.fromString(num);
+    return value;
 }
 
 /**
@@ -216,8 +223,14 @@ export function fromString(text) {
     const result = fromStringSplitter(text);
 
     return {
-        shard: result.shard != null ? Long.fromString(result.shard) : Long.ZERO,
-        realm: result.realm != null ? Long.fromString(result.realm) : Long.ZERO,
+        shard:
+            result.shard != null
+                ? parseEntityNum(result.shard, text)
+                : Long.ZERO,
+        realm:
+            result.realm != null
+                ? parseEntityNum(result.realm, text)
+                : Long.ZERO,
         num: parseEntityNum(result.numOrHex, text),
         checksum: result.checksum,
     };

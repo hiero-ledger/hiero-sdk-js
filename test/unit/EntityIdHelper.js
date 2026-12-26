@@ -3,8 +3,54 @@ import Long from "long";
 import * as EntityIdHelper from "../../src/EntityIdHelper.js";
 import { longFromOtherCopy } from "./utils/foreignLong.js";
 import LedgerId from "../../src/LedgerId.js";
+import { AccountId, ContractId, TokenId, TopicId } from "../../src/index.js";
 
 describe("EntityIdHelper", function () {
+    describe("fromString() range", function () {
+        const MAX = "9223372036854775807";
+
+        it("should parse the largest signed 64-bit number", function () {
+            const id = EntityIdHelper.fromString(`${MAX}.${MAX}.${MAX}`);
+
+            expect(id.shard.toString()).to.equal(MAX);
+            expect(id.realm.toString()).to.equal(MAX);
+            expect(id.num.toString()).to.equal(MAX);
+        });
+
+        it("should ignore leading zeros", function () {
+            const id = EntityIdHelper.fromString(`00.01.000${MAX}`);
+
+            expect(id.shard.toString()).to.equal("0");
+            expect(id.realm.toString()).to.equal("1");
+            expect(id.num.toString()).to.equal(MAX);
+        });
+
+        // Long.fromString() reads these as -2^63, 0 and 1.
+        for (const num of [
+            "9223372036854775808",
+            "18446744073709551616",
+            "18446744073709551617",
+        ]) {
+            for (const text of [`0.0.${num}`, `0.${num}.5`, `${num}.0.5`]) {
+                it(`should reject ${text}`, function () {
+                    for (const type of [ContractId, TokenId, TopicId]) {
+                        expect(() => type.fromString(text)).to.throw(
+                            `failed to parse entity id: ${text}`,
+                        );
+                    }
+                });
+            }
+
+            it(`should reject ${num} as shard or realm of an account ID`, function () {
+                for (const text of [`0.${num}.5`, `${num}.0.5`]) {
+                    expect(() => AccountId.fromString(text)).to.throw(
+                        `failed to parse entity id: ${text}`,
+                    );
+                }
+            });
+        }
+    });
+
     it("should return hex encoded solidity address using toSolidityAddress", function () {
         let address = EntityIdHelper.toSolidityAddress([
             new Long(1),
