@@ -77,9 +77,13 @@ export default class ContractId extends Key {
         const result = EntityIdHelper.fromStringSplitter(text);
 
         const shard =
-            result.shard != null ? Long.fromString(result.shard) : Long.ZERO;
+            result.shard != null
+                ? EntityIdHelper.parseEntityNum(result.shard, text)
+                : Long.ZERO;
         const realm =
-            result.realm != null ? Long.fromString(result.realm) : Long.ZERO;
+            result.realm != null
+                ? EntityIdHelper.parseEntityNum(result.realm, text)
+                : Long.ZERO;
         const [num, evmAddress] =
             result.numOrHex.length < 40
                 ? [

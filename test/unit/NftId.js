@@ -54,6 +54,17 @@ describe("NftId", function () {
             expect(nftId.serial.toNumber()).to.equal(45);
         });
 
+        it("should throw error for serial above the signed 64-bit range", function () {
+            for (const serial of [
+                "9223372036854775808",
+                "18446744073709551617",
+            ]) {
+                expect(() => NftId.fromString(`0.0.123/${serial}`)).to.throw(
+                    `failed to parse entity id: 0.0.123/${serial}`,
+                );
+            }
+        });
+
         it("should throw error for missing separator", function () {
             expect(() => NftId.fromString("0.0.123")).to.throw(
                 "invalid format for NftId: use [token]/[serial] or [token]@[serial]",

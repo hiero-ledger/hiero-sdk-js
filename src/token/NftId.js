@@ -3,6 +3,7 @@
 import * as HieroProto from "@hiero-ledger/proto";
 import TokenId from "../token/TokenId.js";
 import Long from "long";
+import { parseEntityNum } from "../EntityIdHelper.js";
 
 /**
  * The ID for a crypto-currency token on Hedera.
@@ -59,7 +60,7 @@ export default class NftId {
         }
 
         const token = TokenId.fromString(strings[0]);
-        const serial = Long.fromString(strings[1]);
+        const serial = parseEntityNum(strings[1], text);
 
         return new NftId(token, serial);
     }
