@@ -1058,7 +1058,7 @@ export default class Client {
      * @returns {this}
      */
     setRequestTimeout(requestTimeout) {
-        if (requestTimeout <= 0) {
+        if (!Number.isFinite(requestTimeout) || requestTimeout <= 0) {
             throw new Error("requestTimeout must be a positive number");
         }
         if (requestTimeout <= this._grpcDeadline) {
@@ -1088,7 +1088,7 @@ export default class Client {
      * @returns {this}
      */
     setGrpcDeadline(grpcDeadline) {
-        if (grpcDeadline <= 0) {
+        if (!Number.isFinite(grpcDeadline) || grpcDeadline <= 0) {
             throw new Error("grpcDeadline must be a positive number");
         }
         if (grpcDeadline >= this._requestTimeout) {
