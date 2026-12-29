@@ -61,14 +61,15 @@ describe("Client deadline configuration", function () {
         expect(client.grpcDeadline).to.equal(12345);
     });
 
-    it("throws when setting grpcDeadline via setter to zero or negative", function () {
+    it("throws when setting grpcDeadline via setter to zero, negative, or non-finite", function () {
         const client = new Client({ scheduleNetworkUpdate: false });
-        expect(() => client.setGrpcDeadline(0)).to.throw(
-            "grpcDeadline must be a positive number",
-        );
-        expect(() => client.setGrpcDeadline(-1)).to.throw(
-            "grpcDeadline must be a positive number",
-        );
+        client.setGrpcDeadline(12345);
+        for (const bad of [0, -1, NaN, Infinity, -Infinity]) {
+            expect(() => client.setGrpcDeadline(bad)).to.throw(
+                "grpcDeadline must be a positive number",
+            );
+            expect(client.grpcDeadline).to.equal(12345);
+        }
     });
 
     it("allows setting requestTimeout via setter to a positive value", function () {
@@ -77,14 +78,15 @@ describe("Client deadline configuration", function () {
         expect(client.requestTimeout).to.equal(60000);
     });
 
-    it("throws when setting requestTimeout via setter to zero or negative", function () {
+    it("throws when setting requestTimeout via setter to zero, negative, or non-finite", function () {
         const client = new Client({ scheduleNetworkUpdate: false });
-        expect(() => client.setRequestTimeout(0)).to.throw(
-            "requestTimeout must be a positive number",
-        );
-        expect(() => client.setRequestTimeout(-1)).to.throw(
-            "requestTimeout must be a positive number",
-        );
+        client.setRequestTimeout(60000);
+        for (const bad of [0, -1, NaN, Infinity, -Infinity]) {
+            expect(() => client.setRequestTimeout(bad)).to.throw(
+                "requestTimeout must be a positive number",
+            );
+            expect(client.requestTimeout).to.equal(60000);
+        }
     });
 
     it("supports initializing values via constructor (positive)", function () {
