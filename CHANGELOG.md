@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+-   `TransferTransaction` and `TokenAirdropTransaction` now list each NFT token once when the transaction also has fungible token transfers. Before, a token got a second entry when another NFT token was sorted between two of its NFTs. [#4932](https://github.com/hiero-ledger/hiero-sdk-js/issues/4932)
 -   `fromString()` of the entity IDs and `NftId` now throws `failed to parse entity id: ...` when the shard, realm, entity number or serial number doesn't fit in a signed 64-bit integer. Before, the number wrapped around, so `TokenId.fromString("0.0.18446744073709551617")` returned `0.0.1`. [#4935](https://github.com/hiero-ledger/hiero-sdk-js/issues/4935)
 -   The browser build's SHA-384 digest no longer throws `ReferenceError: window is not defined` in Web Workers, Service Workers and other runtimes without `window`; it now uses `globalThis.crypto`. [#4856](https://github.com/hiero-ledger/hiero-sdk-js/issues/4856)
 -   `TransferTransaction` no longer drops the hook or the approval of a transfer that is merged into an earlier transfer for the same account. Merging two different hooks for the same account now throws. [#4919](https://github.com/hiero-ledger/hiero-sdk-js/issues/4919)
