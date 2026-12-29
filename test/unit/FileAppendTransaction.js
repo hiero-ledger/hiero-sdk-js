@@ -182,10 +182,14 @@ describe("FileAppendTransaction", function () {
                 expect(transaction.maxChunks).to.equal(5);
             });
 
-            it("should throw for 0", function () {
-                expect(() =>
-                    new FileAppendTransaction().setMaxChunks(0),
-                ).to.throw("Max chunks must be greater than 0");
+            it("should throw for 0, negative, or non-finite values", function () {
+                const transaction = new FileAppendTransaction().setMaxChunks(5);
+                for (const bad of [0, -1, NaN, Infinity, -Infinity]) {
+                    expect(() => transaction.setMaxChunks(bad)).to.throw(
+                        "Max chunks must be greater than 0",
+                    );
+                    expect(transaction.maxChunks).to.equal(5);
+                }
             });
 
             it("should throw once frozen", function () {
@@ -203,6 +207,16 @@ describe("FileAppendTransaction", function () {
 
                 expect(transaction.setChunkSize(10)).to.equal(transaction);
                 expect(transaction.chunkSize).to.equal(10);
+            });
+
+            it("should throw for 0, negative, or non-finite values", function () {
+                const transaction = new FileAppendTransaction().setChunkSize(10);
+                for (const bad of [0, -1, NaN, Infinity, -Infinity]) {
+                    expect(() => transaction.setChunkSize(bad)).to.throw(
+                        "Chunk size must be greater than 0",
+                    );
+                    expect(transaction.chunkSize).to.equal(10);
+                }
             });
         });
 
