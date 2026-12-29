@@ -8,6 +8,7 @@ import * as HieroProto from "@hiero-ledger/proto";
 import TransactionId from "../transaction/TransactionId.js";
 import Key from "../Key.js";
 import KeyList from "../KeyList.js";
+import LedgerId from "../LedgerId.js";
 
 const { proto } = HieroProto;
 
@@ -30,6 +31,7 @@ export default class ScheduleInfo {
      * @param {?Timestamp} props.deleted;
      * @param {?TransactionId} props.scheduledTransactionId;
      * @param {boolean} props.waitForExpiry;
+     * @param {?LedgerId} [props.ledgerId]
      */
     constructor(props) {
         /**
@@ -92,6 +94,13 @@ export default class ScheduleInfo {
          * @readonly
          */
         this.waitForExpiry = props.waitForExpiry;
+
+        /**
+         * The ledger that returned this schedule information.
+         *
+         * @readonly
+         */
+        this.ledgerId = props.ledgerId != null ? props.ledgerId : null;
 
         Object.freeze(this);
     }
@@ -165,6 +174,10 @@ export default class ScheduleInfo {
                     : null,
             waitForExpiry:
                 info.waitForExpiry != null ? info.waitForExpiry : false,
+            ledgerId:
+                info.ledgerId != null
+                    ? LedgerId.fromBytes(info.ledgerId)
+                    : null,
         });
     }
 
@@ -198,11 +211,16 @@ export default class ScheduleInfo {
                 this.expirationTime != null
                     ? this.expirationTime._toProtobuf()
                     : null,
+            executionTime:
+                this.executed != null ? this.executed._toProtobuf() : null,
+            deletionTime:
+                this.deleted != null ? this.deleted._toProtobuf() : null,
             scheduledTransactionID:
                 this.scheduledTransactionId != null
                     ? this.scheduledTransactionId._toProtobuf()
                     : null,
             waitForExpiry: this.waitForExpiry,
+            ledgerId: this.ledgerId != null ? this.ledgerId.toBytes() : null,
         };
     }
 
