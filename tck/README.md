@@ -42,6 +42,16 @@ Once started, your TCK server will be up and running! 🚦
 
 Every pull request runs the TCK against the commit under test, as the `TCK Compatibility` job of the Build & Test workflow (`.github/workflows/build.yml`). The job starts after the required Build and Test jobs pass. It builds the SDK, starts this server with `npm run start`, prepares a Solo network and runs the suite with the [hiero-sdk-tck](https://github.com/hiero-ledger/hiero-sdk-tck) GitHub Action, pinned to a commit in the `uses:` line. The action writes the counts to the job summary and uploads the mochawesome report as the `tck-compatibility` artifact. To move to a newer TCK, change the pinned commit, preferably to the commit of a TCK release tag, and read that release's notes for new tests.
 
+## Shared CLPR fixtures
+
+To run the synthetic proof and Mirror cases through the local JSON-RPC adapter, use Node 22 or 24 and a checkout of [the TCK fixtures](https://github.com/hiero-ledger/hiero-sdk-tck/tree/88245bbf3fa56ad282dbb14cf547ebe66de9033b/test/fixtures/clpr). From the SDK root, after installing the workspace dependencies, run
+
+```sh
+CLPR_TCK_FIXTURES=/absolute/path/to/hiero-sdk-tck/test/fixtures/clpr task test:unit:tck
+```
+
+The tests use local gRPC responses and an in-memory HTTP transport. They require no network credentials. Without the variable, the regular adapter suite runs on its own.
+
 # Start All TCK Tests with Docker 🐳
 
 This section covers setting up and running TCK tests using Docker.
