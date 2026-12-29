@@ -259,6 +259,8 @@ export { default as WebClient } from "./client/WebClient.js";
  * @typedef {import("./account/AccountBalance.js").AccountBalanceJson} AccountBalanceJson
  * @typedef {import("./account/AccountBalance.js").TokenBalanceJson} TokenBalanceJson
  * @typedef {import("./transaction/TransactionResponse.js").TransactionResponseJSON} TransactionResponseJSON
+ * @typedef {import("./transaction/Transaction.js").UnknownField} UnknownField
+ * @typedef {import("./transaction/Transaction.js").UnknownFieldSet} UnknownFieldSet
  */
 
 /**

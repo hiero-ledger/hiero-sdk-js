@@ -28,6 +28,27 @@ import FeeEstimateQuery from "../query/FeeEstimateQuery.js";
  */
 
 /**
+ * An unknown protobuf field in an original transaction body buffer.
+ * @typedef {object} UnknownField
+ * @property {string} path Body buffer, such as `bodies[0]` or `bodies[0].atomicBatch.transactions[0].bodyBytes`.
+ * @property {number} offset Start of the field tag within that body buffer, including for nested messages.
+ * @property {number} fieldNumber Protobuf field number.
+ * @property {number} wireType Protobuf wire type.
+ * @property {Uint8Array} data Complete original encoded field, including its tag and value.
+ */
+
+/**
+ * @typedef {UnknownField[]} UnknownFieldSet
+ */
+
+/**
+ * Share audit storage across batch body views by backing buffer, keeping it
+ * separate from mutable public signing bytes without copying each subtree.
+ * @type {WeakMap<ArrayBufferLike, Uint8Array>}
+ */
+const unknownFieldAuditBuffers = new WeakMap();
+
+/**
  * @typedef {import("../schedule/ScheduleCreateTransaction.js").default} ScheduleCreateTransaction
  * @typedef {import("../PrivateKey.js").default} PrivateKey
  * @typedef {import("../channel/Channel.js").default} Channel
@@ -164,6 +185,60 @@ function assertSingleDataField(bodyBytes) {
 }
 
 /**
+ * Scan originals independently: ordinary decoding can discard earlier oneof
+ * children, and preserving scheduled unknowns can change schema conversion.
+ * @param {Uint8Array} bytes
+ * @param {string} path
+ * @param {UnknownFieldSet} fields
+ */
+function collectUnknownFields(bytes, path, fields) {
+    assertSingleDataField(bytes);
+    const reader = HieroProto.Reader.create(bytes);
+    const readTag = reader.tag.bind(reader);
+    const skipType = reader.skipType.bind(reader);
+    let tagStart = 0;
+    let tagFieldNumber = 0;
+    let skipping = 0;
+
+    reader.tag = () => {
+        tagStart = reader.pos;
+        const tag = readTag();
+        tagFieldNumber = tag >>> 3;
+        return tag;
+    };
+    reader.skipType = (wireType, depth, fieldNumber) => {
+        const offset = tagStart;
+        const actualFieldNumber = tagFieldNumber;
+        skipping++;
+        skipType(wireType, depth, fieldNumber);
+        skipping--;
+        // skipType recursively reads groups; report only the complete outer field.
+        if (skipping === 0) {
+            fields.push({
+                path,
+                offset,
+                fieldNumber: actualFieldNumber,
+                wireType,
+                data: new Uint8Array(reader.buf.subarray(offset, reader.pos)),
+            });
+        }
+        return reader;
+    };
+
+    const body = HieroProto.proto.TransactionBody.decode(reader);
+    for (const [index, signedBytes] of (
+        body.atomicBatch?.transactions ?? []
+    ).entries()) {
+        const signed = HieroProto.proto.SignedTransaction.decode(signedBytes);
+        collectUnknownFields(
+            signed.bodyBytes,
+            `${path}.atomicBatch.transactions[${index}].bodyBytes`,
+            fields,
+        );
+    }
+}
+
+/**
  * Base class for all transactions that may be submitted to Hedera.
  *
  * @abstract
@@ -179,6 +254,19 @@ export default class Transaction extends Executable {
 
     constructor() {
         super();
+
+        /**
+         * @private
+         * @type {UnknownFieldSet | null}
+         */
+        this._unknownFields = [];
+
+        /**
+         * Original body views into private audit storage.
+         * @private
+         * @type {Uint8Array[]}
+         */
+        this._unknownBodyBytes = [];
 
         /**
          * List of proto transactions that have been built from this SDK
@@ -337,6 +425,9 @@ export default class Transaction extends Executable {
             );
         }
 
+        // Own the input bytes; batch children share this normal decoding buffer.
+        bytes = Uint8Array.prototype.slice.call(bytes);
+
         /** @type {HieroProto.proto.ISignedTransaction[]} */
         const signedTransactions = [];
 
@@ -355,6 +446,9 @@ export default class Transaction extends Executable {
         /** @type {HieroProto.proto.TransactionBody[]} */
         const bodies = [];
 
+        /** @type {Uint8Array[]} */
+        const originalBodyBytes = [];
+
         const list =
             HieroProto.proto.TransactionList.decode(bytes).transactionList;
 
@@ -370,12 +464,14 @@ export default class Transaction extends Executable {
             if (transaction.signedTransactionBytes.length !== 0) {
                 list.push(transaction);
             } else {
+                // Audit storage requires an owned envelope, not the writer pool.
                 list.push({
-                    signedTransactionBytes:
+                    signedTransactionBytes: Uint8Array.prototype.slice.call(
                         HieroProto.proto.SignedTransaction.encode({
                             sigMap: transaction.sigMap,
                             bodyBytes: transaction.bodyBytes,
                         }).finish(),
+                    ),
                 });
             }
         }
@@ -440,6 +536,7 @@ export default class Transaction extends Executable {
                 }
 
                 bodies.push(body);
+                originalBodyBytes.push(transaction.bodyBytes);
             }
 
             if (
@@ -500,6 +597,7 @@ export default class Transaction extends Executable {
                 }
 
                 bodies.push(body);
+                originalBodyBytes.push(signedTransaction.bodyBytes);
             }
         }
 
@@ -538,13 +636,39 @@ export default class Transaction extends Executable {
 
         // That the specific transaction type from protobuf implementation and pass in all the
         // information we've gathered.
-        return fromProtobuf(
+        const transaction = fromProtobuf(
             list,
             signedTransactions,
             transactionIds,
             nodeIds,
             bodies,
         );
+        Transaction._setUnknownFields(transaction, originalBodyBytes);
+        return transaction;
+    }
+
+    /**
+     * Retain audit-only body views at an import boundary for lazy reporting.
+     * @internal
+     * @param {Transaction} transaction
+     * @param {Uint8Array[]} bodyBytesArray
+     */
+    static _setUnknownFields(transaction, bodyBytesArray) {
+        for (const bytes of bodyBytesArray) {
+            assertSingleDataField(bytes);
+        }
+        transaction._unknownBodyBytes = bodyBytesArray.map((bytes) => {
+            let audit = unknownFieldAuditBuffers.get(bytes.buffer);
+            if (audit == null) {
+                audit = new Uint8Array(bytes.buffer).slice();
+                unknownFieldAuditBuffers.set(bytes.buffer, audit);
+            }
+            return audit.subarray(
+                bytes.byteOffset,
+                bytes.byteOffset + bytes.byteLength,
+            );
+        });
+        transaction._unknownFields = null;
     }
 
     /**
@@ -830,6 +954,41 @@ export default class Transaction extends Executable {
         }
 
         return transaction;
+    }
+
+    /**
+     * Get a snapshot of unknown fields found in the original imported body bytes.
+     * Includes nested fields and every occurrence, even in overwritten oneof
+     * children. Paths identify body buffers; offsets are relative to those
+     * buffers, not to the outer transaction envelope. Unknown groups appear once.
+     *
+     * The report is computed on first read from protected original bytes and
+     * cached. Original body bytes stay retained through SDK mutations and
+     * serialization. New transactions return an empty array. Each call copies
+     * the array, entries and field bytes.
+     * Audit a schedule-create parent for its original scheduled fields; derived
+     * scheduled transactions have their own schema-converted import snapshot.
+     *
+     * @returns {UnknownFieldSet}
+     * @example
+     * const transaction = Transaction.fromBytes(bytes);
+     * for (const { path, offset, fieldNumber, wireType, data } of transaction.getUnknownFields()) {
+     *     console.log(path, offset, fieldNumber, wireType, data);
+     * }
+     */
+    getUnknownFields() {
+        if (this._unknownFields == null) {
+            /** @type {UnknownFieldSet} */
+            const fields = [];
+            for (const [index, bytes] of this._unknownBodyBytes.entries()) {
+                collectUnknownFields(bytes, `bodies[${index}]`, fields);
+            }
+            this._unknownFields = fields;
+        }
+        return this._unknownFields.map((field) => ({
+            ...field,
+            data: field.data.slice(),
+        }));
     }
 
     /**

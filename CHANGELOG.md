@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+-   `Transaction.getUnknownFields()` reports an audit snapshot of unknown protobuf fields in original transaction bodies, including nested and batch child fields, with body paths, byte offsets and defensive copies of the encoded fields. [#4739](https://github.com/hiero-ledger/hiero-sdk-js/issues/4739)
 -   `NftId.equals()` returns `true` when two NFT IDs have the same token ID and serial number. Like `equals()` in the Java SDK, it ignores the checksum of the token ID. [#4867](https://github.com/hiero-ledger/hiero-sdk-js/issues/4867)
 
 ### Fixed
