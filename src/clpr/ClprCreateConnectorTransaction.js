@@ -4,12 +4,53 @@ import Transaction from "../transaction/Transaction.js";
 import ClprTransaction from "./ClprTransaction.js";
 import ContractId from "../contract/ContractId.js";
 import Key from "../Key.js";
+import KeyList from "../KeyList.js";
 import PublicKey from "../PublicKey.js";
 import Hbar from "../Hbar.js";
 import HbarUnit from "../HbarUnit.js";
 import { arrayEqual, copyBytes32 } from "../util.js";
 import { copyContractId, copyKey } from "./copy.js";
 import { computeReusableConnectorId, encodePublicKey } from "./ownership.js";
+
+/**
+ * Check compound keys before copyKey recursively encodes them.
+ * @param {Key} key
+ * @param {Set<KeyList>} path
+ */
+function validateAdminKey(key, path = new Set()) {
+    if (key == null) {
+        throw new Error("adminKey contains a missing key");
+    }
+    if (key instanceof ContractId) {
+        if (
+            key.evmAddress == null
+                ? key.num.lte(0)
+                : key.evmAddress.length !== 20
+        ) {
+            throw new Error("adminKey contains an invalid contract ID");
+        }
+    } else if (key instanceof KeyList) {
+        const keys = key.toArray();
+        if (keys.length === 0 || path.has(key)) {
+            throw new Error("adminKey contains an empty or cyclic list");
+        }
+        const { threshold } = key;
+        if (
+            threshold != null &&
+            (!Number.isInteger(threshold) ||
+                threshold < 1 ||
+                threshold > keys.length)
+        ) {
+            throw new Error("adminKey contains an invalid threshold");
+        }
+        path.add(key);
+        for (const child of keys) {
+            validateAdminKey(child, path);
+        }
+        // Shared sublists are valid when they do not form a cycle.
+        path.delete(key);
+    }
+}
 
 /**
  * @typedef {import("@hiero-ledger/proto").proto.ITransaction} ITransaction
@@ -245,6 +286,7 @@ export default class ClprCreateConnectorTransaction extends ClprTransaction {
      */
     setAdminKey(adminKey) {
         this._requireNotFrozen();
+        validateAdminKey(adminKey);
         this._adminKey = copyKey(adminKey);
         return this;
     }
