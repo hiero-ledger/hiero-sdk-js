@@ -296,7 +296,7 @@ export default class FileAppendTransaction extends Transaction {
      * @returns {this}
      */
     setMaxChunks(maxChunks) {
-        if (maxChunks <= 0) {
+        if (!Number.isFinite(maxChunks) || maxChunks <= 0) {
             throw new Error("Max chunks must be greater than 0");
         }
         this._requireNotFrozen();
@@ -316,7 +316,7 @@ export default class FileAppendTransaction extends Transaction {
      * @returns {this}
      */
     setChunkSize(chunkSize) {
-        if (chunkSize <= 0) {
+        if (!Number.isFinite(chunkSize) || chunkSize <= 0) {
             throw new Error("Chunk size must be greater than 0");
         }
         this._requireNotFrozen();
