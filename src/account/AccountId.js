@@ -71,8 +71,10 @@ export default class AccountId {
         } else {
             const result = EntityIdHelper.fromStringSplitter(text);
 
-            if (result.shard != null) shard = Long.fromString(result.shard);
-            if (result.realm != null) realm = Long.fromString(result.realm);
+            if (result.shard != null)
+                shard = EntityIdHelper.parseEntityNum(result.shard, text);
+            if (result.realm != null)
+                realm = EntityIdHelper.parseEntityNum(result.realm, text);
 
             if (result.numOrHex.length < 20) {
                 num = EntityIdHelper.parseEntityNum(result.numOrHex, text);
