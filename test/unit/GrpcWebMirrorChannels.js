@@ -91,6 +91,22 @@ describe("GrpcWebFrameParser", function () {
             2,
         );
     });
+
+    it("decodes valid percent-encoded grpc-message trailers", function () {
+        expect(
+            parseGrpcWebTrailers(
+                ascii("grpc-status: 13\r\ngrpc-message: hello%20world%21\r\n"),
+            ),
+        ).to.deep.equal({ code: 13, details: "hello world!" });
+    });
+
+    it("preserves status and raw grpc-message on malformed percent-encoding", function () {
+        expect(
+            parseGrpcWebTrailers(
+                ascii("grpc-status: 13\r\ngrpc-message: 100%zz error\r\n"),
+            ),
+        ).to.deep.equal({ code: 13, details: "100%zz error" });
+    });
 });
 
 describe("Base64StreamDecoder", function () {
