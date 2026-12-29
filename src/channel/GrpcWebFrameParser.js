@@ -107,7 +107,11 @@ export function parseGrpcWebTrailers(data) {
         if (name === "grpc-status") {
             code = parseInt(value);
         } else if (name === "grpc-message") {
-            details = decodeURIComponent(value);
+            try {
+                details = decodeURIComponent(value);
+            } catch {
+                details = value;
+            }
         }
     }
 
