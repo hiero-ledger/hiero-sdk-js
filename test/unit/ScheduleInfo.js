@@ -8,8 +8,10 @@ import {
     KeyList,
     TransferTransaction,
     PrivateKey,
+    LedgerId,
 } from "../../src/index.js";
 import Long from "long";
+import * as HieroProto from "@hiero-ledger/proto";
 
 describe("ScheduleInfo", function () {
     let scheduleId;
@@ -218,6 +220,96 @@ describe("ScheduleInfo", function () {
             );
             expect(protoObj.memo).to.equal(scheduleMemo);
             expect(protoObj.waitForExpiry).to.be.true;
+        });
+    });
+
+    describe("ledgerId", function () {
+        it("_fromProtobuf() reads the ledger ID", function () {
+            const info = ScheduleInfo._fromProtobuf({
+                scheduleID: scheduleId._toProtobuf(),
+                ledgerId: LedgerId.TESTNET.toBytes(),
+            });
+
+            expect(info.ledgerId).to.be.instanceOf(LedgerId);
+            expect(info.ledgerId.isTestnet()).to.be.true;
+        });
+
+        it("_fromProtobuf() sets ledgerId to null when it is missing", function () {
+            const info = ScheduleInfo._fromProtobuf({
+                scheduleID: scheduleId._toProtobuf(),
+            });
+
+            expect(info.ledgerId).to.be.null;
+        });
+    });
+
+    describe("round trip through proto.ScheduleInfo", function () {
+        /**
+         * Encodes `fields` as a proto.ScheduleInfo, decodes it into a
+         * ScheduleInfo, then encodes and decodes that ScheduleInfo again.
+         *
+         * @param {object} fields
+         * @returns {{ info: ScheduleInfo, decoded: HieroProto.proto.ScheduleInfo }}
+         */
+        function roundTrip(fields) {
+            const info = ScheduleInfo._fromProtobuf(
+                HieroProto.proto.ScheduleInfo.decode(
+                    HieroProto.proto.ScheduleInfo.encode({
+                        scheduleID: scheduleId._toProtobuf(),
+                        ...fields,
+                    }).finish(),
+                ),
+            );
+            const decoded = HieroProto.proto.ScheduleInfo.decode(
+                HieroProto.proto.ScheduleInfo.encode(
+                    info._toProtobuf(),
+                ).finish(),
+            );
+            return { info, decoded };
+        }
+
+        it("keeps an executed schedule executed, with its ledger ID", function () {
+            const { info, decoded } = roundTrip({
+                executionTime: executed._toProtobuf(),
+                ledgerId: LedgerId.MAINNET.toBytes(),
+            });
+
+            expect(info.executed.toString()).to.equal(executed.toString());
+            expect(info.deleted).to.be.null;
+            expect(decoded.data).to.equal("executionTime");
+            expect(
+                Timestamp._fromProtobuf(decoded.executionTime).toString(),
+            ).to.equal(executed.toString());
+            expect(LedgerId.fromBytes(decoded.ledgerId).isMainnet()).to.be.true;
+        });
+
+        it("keeps a deleted schedule deleted, with its ledger ID", function () {
+            const { info, decoded } = roundTrip({
+                deletionTime: deleted._toProtobuf(),
+                ledgerId: LedgerId.TESTNET.toBytes(),
+            });
+
+            expect(info.deleted.toString()).to.equal(deleted.toString());
+            expect(info.executed).to.be.null;
+            expect(decoded.data).to.equal("deletionTime");
+            expect(
+                Timestamp._fromProtobuf(decoded.deletionTime).toString(),
+            ).to.equal(deleted.toString());
+            expect(LedgerId.fromBytes(decoded.ledgerId).isTestnet()).to.be.true;
+        });
+
+        it("keeps a pending schedule pending, with its ledger ID", function () {
+            const { info, decoded } = roundTrip({
+                ledgerId: LedgerId.PREVIEWNET.toBytes(),
+            });
+
+            expect(info.executed).to.be.null;
+            expect(info.deleted).to.be.null;
+            expect(decoded.data).to.be.undefined;
+            expect(decoded.executionTime).to.be.null;
+            expect(decoded.deletionTime).to.be.null;
+            expect(LedgerId.fromBytes(decoded.ledgerId).isPreviewnet()).to.be
+                .true;
         });
     });
 
