@@ -32,7 +32,7 @@
         "@types/utf8": "^3.0.1",
         "@typescript-eslint/eslint-plugin": "^8.71.1",
         "@typescript-eslint/parser": "^8.71.1",
-        "axios": "^1.20.0",
+        "axios": "^1.22.0",
         "babel-plugin-dynamic-import-node": "^2.3.3",
         "babel-plugin-module-rewrite": "^0.2.0",
         "dotenv": "^18.0.4",
