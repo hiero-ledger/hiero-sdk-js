@@ -21,7 +21,8 @@ import * as hex from "../encoding/hex.js";
  * @typedef {object} TransactionReceiptJSON
  * @property {string} status
  * @property {?string} accountId
- * @property {?string} filedId
+ * @property {?string} fileId
+ * @property {?string} filedId - Deprecated: misspelled alias of `fileId`, use `fileId` instead
  * @property {?string} contractId
  * @property {?string} topicId
  * @property {?string} tokenId
@@ -439,6 +440,8 @@ export default class TransactionReceipt {
         return {
             status: this.status.toString(),
             accountId: this.accountId?.toString() || null,
+            fileId: this.fileId?.toString() || null,
+            // Deprecated misspelled alias of `fileId`, kept for existing consumers
             filedId: this.fileId?.toString() || null,
             contractId: this.contractId?.toString() || null,
             topicId: this.topicId?.toString() || null,
