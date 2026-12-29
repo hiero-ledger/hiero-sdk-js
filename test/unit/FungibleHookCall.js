@@ -107,6 +107,72 @@ describe("FungibleHookCall", function () {
         });
     });
 
+    describe("equals", function () {
+        /**
+         * @param {object} [overrides]
+         * @returns {FungibleHookCall}
+         */
+        function hookCall(overrides = {}) {
+            return new FungibleHookCall({
+                hookId: Long.fromNumber(5),
+                evmHookCall: new EvmHookCall({
+                    data: Uint8Array.of(1, 2, 3),
+                    gasLimit: Long.fromNumber(1000),
+                }),
+                type: FungibleHookType.PRE_TX_ALLOWANCE_HOOK,
+                ...overrides,
+            });
+        }
+
+        it("is true for the same type, hook id and evm call", function () {
+            expect(hookCall().equals(hookCall())).to.be.true;
+        });
+
+        it("is false for a different type, hook id or gas limit", function () {
+            expect(
+                hookCall().equals(
+                    hookCall({
+                        type: FungibleHookType.PRE_POST_TX_ALLOWANCE_HOOK,
+                    }),
+                ),
+            ).to.be.false;
+            expect(hookCall().equals(hookCall({ hookId: Long.fromNumber(6) })))
+                .to.be.false;
+            expect(
+                hookCall().equals(
+                    hookCall({
+                        evmHookCall: new EvmHookCall({
+                            data: Uint8Array.of(1, 2, 3),
+                            gasLimit: Long.fromNumber(2000),
+                        }),
+                    }),
+                ),
+            ).to.be.false;
+        });
+
+        it("is false for different call data or a missing evm call", function () {
+            expect(
+                hookCall().equals(
+                    hookCall({
+                        evmHookCall: new EvmHookCall({
+                            data: Uint8Array.of(1, 2, 4),
+                            gasLimit: Long.fromNumber(1000),
+                        }),
+                    }),
+                ),
+            ).to.be.false;
+            expect(
+                hookCall().equals(
+                    new FungibleHookCall({
+                        hookId: Long.fromNumber(5),
+                        type: FungibleHookType.PRE_TX_ALLOWANCE_HOOK,
+                    }),
+                ),
+            ).to.be.false;
+            expect(hookCall().equals(null)).to.be.false;
+        });
+    });
+
     describe("_fromProtobufWithType", function () {
         it("should create an instance with PRE_TX_ALLOWANCE_HOOK from protobuf with evmHookCall", function () {
             const hookId = Long.fromNumber(10);
