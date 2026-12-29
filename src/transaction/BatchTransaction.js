@@ -208,13 +208,15 @@ export default class BatchTransaction extends Transaction {
              */
             const bodies = [txBody];
 
-            return fromProtobuf(
+            const transaction = fromProtobuf(
                 innerTransactions,
                 signedInnerTransactions,
                 innerTransactionIds,
                 nodeAccountIds,
                 bodies,
             );
+            Transaction._setUnknownFields(transaction, [tx.bodyBytes]);
+            return transaction;
         });
 
         return Transaction._fromProtobufTransactions(
