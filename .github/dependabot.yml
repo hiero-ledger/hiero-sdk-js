@@ -5,6 +5,11 @@ updates:
       schedule:
         interval: "daily"
       open-pull-requests-limit: 10
+    - package-ecosystem: "docker"
+      directory: "/tck"
+      schedule:
+        interval: "weekly"
+      open-pull-requests-limit: 2
     - package-ecosystem: npm
       directory: "/"
       schedule:
