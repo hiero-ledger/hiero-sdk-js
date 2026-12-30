@@ -44,7 +44,7 @@ import {
     Client,
     AccountId,
     PrivateKey,
-    AccountBalanceQuery
+    TransferTransaction
 } from "@hashgraph/sdk";
 ```
 
@@ -54,7 +54,7 @@ import {
     Client,
     AccountId,
     PrivateKey,
-    AccountBalanceQuery
+    TransferTransaction
 } from "@hiero-ledger/sdk";
 ```
 
@@ -62,12 +62,12 @@ import {
 
 **Before:**
 ```javascript
-const { Client, AccountBalanceQuery } = require("@hashgraph/sdk");
+const { Client, TransferTransaction } = require("@hashgraph/sdk");
 ```
 
 **After:**
 ```javascript
-const { Client, AccountBalanceQuery } = require("@hiero-ledger/sdk");
+const { Client, TransferTransaction } = require("@hiero-ledger/sdk");
 ```
 
 ### 4. Update Browser CDN References
@@ -147,16 +147,16 @@ You can use the following commands to automatically update most references:
 ### For Unix-like systems (Linux, macOS):
 ```bash
 # Update import statements in JavaScript/TypeScript files
-find . -name "*.js" -o -name "*.ts" -o -name "*.jsx" -o -name "*.tsx" | xargs sed -i 's/@hashgraph\/sdk/@hiero\/sdk/g'
+find . -name "*.js" -o -name "*.ts" -o -name "*.jsx" -o -name "*.tsx" | xargs sed -i 's/@hashgraph\/sdk/@hiero-ledger\/sdk/g'
 
 # Update package.json files
-find . -name "package.json" | xargs sed -i 's/"@hashgraph\/sdk"/"@hiero\/sdk"/g'
+find . -name "package.json" | xargs sed -i 's/"@hashgraph\/sdk"/"@hiero-ledger\/sdk"/g'
 
 # Update HTML files
-find . -name "*.html" | xargs sed -i 's/@hashgraph\/sdk/@hiero\/sdk/g'
+find . -name "*.html" | xargs sed -i 's/@hashgraph\/sdk/@hiero-ledger\/sdk/g'
 
 # Update markdown files
-find . -name "*.md" | xargs sed -i 's/@hashgraph\/sdk/@hiero\/sdk/g'
+find . -name "*.md" | xargs sed -i 's/@hashgraph\/sdk/@hiero-ledger\/sdk/g'
 ```
 
 ### For Windows (PowerShell):

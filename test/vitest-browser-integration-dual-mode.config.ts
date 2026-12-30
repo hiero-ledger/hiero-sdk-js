@@ -43,7 +43,8 @@ export default defineConfig({
             exclude: [
                 "src/contract/ContractStateChange.js",
                 "src/contract/StorageChange.js",
-                "src/token/TokenNftsUpdateTransaction.js",
+                "src/account/AccountBalanceQuery.js",
+
                 "src/transaction/NodeAccountIdSignatureMapLegacy.js",
                 "src/transaction/SignatureMapLegacy.js",
             ],

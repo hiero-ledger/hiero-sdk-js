@@ -1,5 +1,9 @@
-import { proto } from "@hiero-ledger/proto";
-/* eslint-disable @typescript-eslint/no-unsafe-return */
+/**
+ * One decoded ASN.1 element: an integer, an octet string, a bit string,
+ * an object identifier, or a sequence of further elements.
+ * @typedef {{integer: number} | {pkey: Uint8Array} | {unusedBits: number, pubkey: Uint8Array} | {oid: string} | unknown[]} ASN1Element
+ */
+
 /**
  * A class to decode ASN.1 encoded data, typically used for parsing cryptographic key data.
  * @class
@@ -159,11 +163,12 @@ export class ASN1Decoder {
     /**
      * Reads a sequence from the ASN.1 data.
      * @private
-     * @returns {Array<any>} Array of decoded items in the sequence.
+     * @returns {ASN1Element[]} Array of decoded items in the sequence.
      */
     readSequence() {
         const length = this.readLength();
         const endPos = this.pos + length;
+        /** @type {ASN1Element[]} */
         const items = []; // this would better be map or obj
         while (this.pos < endPos) {
             items.push(this.read());
@@ -174,7 +179,7 @@ export class ASN1Decoder {
 
     /**
      * Reads and decodes the next ASN.1 element.
-     * @returns {any} The decoded ASN.1 element.
+     * @returns {ASN1Element} The decoded ASN.1 element.
      * @throws {Error} If an unsupported type is encountered.
      */
     read() {
@@ -207,49 +212,12 @@ export class ASN1Decoder {
     isPublicKeyType() {
         return this.isPublicKey;
     }
+
+    /**
+     * Checks whether decoding ended exactly at the end of the data.
+     * @returns {boolean} True if every byte was read and no element ran past the end.
+     */
+    isFullyRead() {
+        return this.pos === this.data.length;
+    }
 }
-
-/**
- * Processes a hexadecimal string representation of an ASN.1 encoded key.
- * Checks if the input is a list of keys in hexadecimal format. If not, it decodes
- * the ASN.1 data to extract key types and identify if the key is a public key.
- *
- * @param {string} keyString - The hexadecimal string representation of the ASN.1 encoded key.
- * @returns {{keyTypes: string[], isPublicKey: boolean, isKeyListHex: boolean}} Object containing information about the decoded key.
- */
-export const asn1DecodeStringDer = (keyString) => {
-    const isKeyListHex = isHexKeyList(keyString);
-
-    if (isKeyListHex) {
-        return { keyTypes: [], isPublicKey: false, isKeyListHex };
-    }
-
-    const signerData = Uint8Array.from(Buffer.from(keyString, "hex"));
-    const decoder = new ASN1Decoder(signerData);
-
-    decoder.read();
-    const keyTypes = decoder.getOidKeyTypes();
-    const isPublicKey = decoder.isPublicKeyType();
-
-    return {
-        keyTypes,
-        isPublicKey,
-        isKeyListHex: false,
-    };
-};
-
-/**
- * Checks if the input is a list of keys in hexadecimal format.
- * @param {string} hexString - The hexadecimal string representation of the ASN.1 encoded key.
- * @returns {boolean} True if the key is a public key, false otherwise.
- */
-const isHexKeyList = (hexString) => {
-    try {
-        const binaryData = Buffer.from(hexString, "hex");
-        const decodedData = proto.KeyList.decode(binaryData);
-
-        return !!decodedData.keys && Array.isArray(decodedData.keys);
-    } catch (error) {
-        return false;
-    }
-};

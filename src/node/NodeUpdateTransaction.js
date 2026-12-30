@@ -2,9 +2,7 @@
 
 import AccountId from "../account/AccountId.js";
 import Key from "../Key.js";
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 import ServiceEndpoint from "./ServiceEndpoint.js";
 import Long from "long";
 
@@ -29,8 +27,9 @@ const SERVICE_ENDPOINTS_MAX_LENGTH = 8;
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
+ * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
  * @typedef {import("../transaction/TransactionId.js").default} TransactionId
- * @typedef {import("../client/Client.js").default<*, *>} Client
+ * @typedef {import("../client/Client.js").default<Channel, MirrorChannel>} Client
  */
 
 /**
@@ -197,9 +196,7 @@ export default class NodeUpdateTransaction extends Transaction {
                         : undefined,
                 description:
                     nodeUpdate.description != null
-                        ? Object.hasOwn(nodeUpdate.description, "value")
-                            ? nodeUpdate.description.value
-                            : undefined
+                        ? nodeUpdate.description.value ?? ""
                         : undefined,
                 gossipEndpoints:
                     nodeUpdate.gossipEndpoint != null
@@ -215,15 +212,13 @@ export default class NodeUpdateTransaction extends Transaction {
                         : undefined,
                 gossipCaCertificate:
                     nodeUpdate.gossipCaCertificate != null
-                        ? Object.hasOwn(nodeUpdate.gossipCaCertificate, "value")
-                            ? nodeUpdate.gossipCaCertificate.value
-                            : undefined
+                        ? nodeUpdate.gossipCaCertificate.value ??
+                          new Uint8Array()
                         : undefined,
                 grpcCertificateHash:
                     nodeUpdate.grpcCertificateHash != null
-                        ? Object.hasOwn(nodeUpdate.grpcCertificateHash, "value")
-                            ? nodeUpdate.grpcCertificateHash.value
-                            : undefined
+                        ? nodeUpdate.grpcCertificateHash.value ??
+                          new Uint8Array()
                         : undefined,
                 grpcWebProxyEndpoint:
                     nodeUpdate.grpcProxyEndpoint != null
@@ -336,10 +331,13 @@ export default class NodeUpdateTransaction extends Transaction {
 
     /**
      * @description Clear description of the node.
-     * @returns {void}
+     * @returns {NodeUpdateTransaction}
      */
     clearDescription() {
+        this._requireNotFrozen();
         this._description = "";
+
+        return this;
     }
 
     /**
@@ -387,9 +385,18 @@ export default class NodeUpdateTransaction extends Transaction {
      */
     addGossipEndpoint(endpoint) {
         this._requireNotFrozen();
-        if (this._gossipEndpoints != null) {
-            this._gossipEndpoints.push(endpoint);
+
+        if (this._gossipEndpoints == null) {
+            this._gossipEndpoints = [];
         }
+
+        if (this._gossipEndpoints.length >= GOSSIP_ENDPOINTS_MAX_LENGTH) {
+            throw new Error(
+                `GossipEndpoints list must not contain more than ${GOSSIP_ENDPOINTS_MAX_LENGTH} entries.`,
+            );
+        }
+
+        this._gossipEndpoints.push(endpoint);
         return this;
     }
 
@@ -430,9 +437,18 @@ export default class NodeUpdateTransaction extends Transaction {
      */
     addServiceEndpoint(endpoint) {
         this._requireNotFrozen();
-        if (this._serviceEndpoints != null) {
-            this._serviceEndpoints.push(endpoint);
+
+        if (this._serviceEndpoints == null) {
+            this._serviceEndpoints = [];
         }
+
+        if (this._serviceEndpoints.length >= SERVICE_ENDPOINTS_MAX_LENGTH) {
+            throw new Error(
+                `ServiceEndpoints list must not contain more than ${SERVICE_ENDPOINTS_MAX_LENGTH} entries.`,
+            );
+        }
+
+        this._serviceEndpoints.push(endpoint);
         return this;
     }
 
@@ -588,13 +604,14 @@ export default class NodeUpdateTransaction extends Transaction {
      * @returns {NodeUpdateTransaction}
      */
     deleteGrpcWebProxyEndpoint() {
+        this._requireNotFrozen();
         this._grpcWebProxyEndpoint = new ServiceEndpoint();
         return this;
     }
 
     /**
      * @override
-     * @param {?import("../client/Client.js").default<Channel, *>} client
+     * @param {?import("../client/Client.js").default<Channel, MirrorChannel>} client
      * @returns {this}
      */
     freezeWith(client) {
@@ -605,6 +622,15 @@ export default class NodeUpdateTransaction extends Transaction {
         }
 
         return super.freezeWith(client);
+    }
+
+    /**
+     * @param {Client} client
+     */
+    _validateChecksums(client) {
+        if (this._accountId != null) {
+            this._accountId.validateChecksum(client);
+        }
     }
 
     /**
@@ -701,9 +727,3 @@ export default class NodeUpdateTransaction extends Transaction {
         return `NodeUpdateTransaction:${timestamp.toString()}`;
     }
 }
-
-TRANSACTION_REGISTRY.set(
-    "nodeUpdate",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    NodeUpdateTransaction._fromProtobuf,
-);

@@ -25,6 +25,11 @@ export { default as AccountBalance } from "./account/AccountBalance.js";
 export { default as AccountBalanceQuery } from "./account/AccountBalanceQuery.js";
 export { default as MirrorNodeAccountBalance } from "./account/MirrorNodeAccountBalance.js";
 export { default as MirrorNodeAccountBalanceQuery } from "./query/MirrorNodeAccountBalanceQuery.js";
+export { default as MirrorNodeClprChannelQuery } from "./query/MirrorNodeClprChannelQuery.js";
+export { default as MirrorNodeClprConnectorQuery } from "./query/MirrorNodeClprConnectorQuery.js";
+export { default as MirrorNodeClprChannel } from "./clpr/MirrorNodeClprChannel.js";
+export { default as MirrorNodeClprConnector } from "./clpr/MirrorNodeClprConnector.js";
+export { default as ClprChannelStatus } from "./clpr/ClprChannelStatus.js";
 export { default as MirrorNodeTokenBalance } from "./account/MirrorNodeTokenBalance.js";
 export { default as MirrorNodeTokenBalanceQuery } from "./query/MirrorNodeTokenBalanceQuery.js";
 export { default as AccountCreateTransaction } from "./account/AccountCreateTransaction.js";
@@ -196,6 +201,7 @@ export { default as FreezeType } from "./FreezeType.js";
 export { default as TokenKeyValidation } from "./token/TokenKeyValidation.js";
 
 export { default as StatusError } from "./StatusError.js";
+export { default as BadEntityIdError } from "./BadEntityIdError.js";
 export { default as MaxAttemptsOrTimeoutError } from "./MaxAttemptsOrTimeoutError.js";
 export { default as MirrorNodeStatusError } from "./MirrorNodeStatusError.js";
 export { default as HttpMethod } from "./http/HttpMethod.js";
@@ -217,6 +223,19 @@ export { default as TokenUpdateNftsTransaction } from "./token/TokenUpdateNftsTr
 export { default as NodeCreateTransaction } from "./node/NodeCreateTransaction.js";
 export { default as ServiceEndpoint } from "./node/ServiceEndpoint.js";
 export { default as NodeDeleteTransaction } from "./node/NodeDeleteTransaction.js";
+export { default as ClprThrottles } from "./clpr/ClprThrottles.js";
+export { default as ClprLedgerConfigurationInfo } from "./clpr/ClprLedgerConfigurationInfo.js";
+export { default as ClprGetLedgerConfigurationQuery } from "./clpr/ClprGetLedgerConfigurationQuery.js";
+export { default as ClprCreateChannelTransaction } from "./clpr/ClprCreateChannelTransaction.js";
+export { default as ClprCreateConnectorTransaction } from "./clpr/ClprCreateConnectorTransaction.js";
+export { default as ClprDeleteChannelTransaction } from "./clpr/ClprDeleteChannelTransaction.js";
+export { default as ClprSubmitBundleTransaction } from "./clpr/ClprSubmitBundleTransaction.js";
+export { default as ClprServiceEndpoint } from "./clpr/ClprServiceEndpoint.js";
+export { default as ClprEndpoint } from "./clpr/ClprEndpoint.js";
+export { default as ClprEndpointManifestInfo } from "./clpr/ClprEndpointManifestInfo.js";
+export { default as ClprGetEndpointManifestQuery } from "./clpr/ClprGetEndpointManifestQuery.js";
+export { default as ClprUpdateLedgerConfigurationTransaction } from "./clpr/ClprUpdateLedgerConfigurationTransaction.js";
+export { default as ClprDeleteConnectorTransaction } from "./clpr/ClprDeleteConnectorTransaction.js";
 export { default as NodeUpdateTransaction } from "./node/NodeUpdateTransaction.js";
 export { default as BlockNodeApi } from "./node/BlockNodeApi.js";
 export { default as RegisteredServiceEndpoint } from "./node/RegisteredServiceEndpoint.js";
@@ -256,3 +275,9 @@ export const NetworkName = {
     Testnet: "testnet",
     Previewnet: "previewnet",
 };
+
+// Fills the lookup tables behind fromBytes(), schedule() and key parsing.
+// Imported here, not from each entry point, so that everything built on the
+// SDK's exports gets the registrations, and imported last so the classes
+// load in the same order as before.
+import "./registry.js";

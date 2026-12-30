@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Key from "../Key.js";
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 import RegisteredServiceEndpoint from "./RegisteredServiceEndpoint.js";
 
 /**
@@ -22,8 +20,9 @@ import RegisteredServiceEndpoint from "./RegisteredServiceEndpoint.js";
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
+ * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
  * @typedef {import("../transaction/TransactionId.js").default} TransactionId
- * @typedef {import("../client/Client.js").default<*, *>} Client
+ * @typedef {import("../client/Client.js").default<Channel, MirrorChannel>} Client
  * @typedef {import("../account/AccountId.js").default} AccountId
  */
 
@@ -259,9 +258,3 @@ export default class RegisteredNodeCreateTransaction extends Transaction {
         return `RegisteredNodeCreateTransaction:${timestamp.toString()}`;
     }
 }
-
-TRANSACTION_REGISTRY.set(
-    "registeredNodeCreate",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    RegisteredNodeCreateTransaction._fromProtobuf,
-);

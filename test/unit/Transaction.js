@@ -1,12 +1,16 @@
 import {
     AccountCreateTransaction,
     AccountId,
+    CustomFixedFee,
+    CustomFractionalFee,
+    CustomRoyaltyFee,
     FileAppendTransaction,
     FileCreateTransaction,
     FileId,
     Hbar,
     HbarUnit,
     PrivateKey,
+    ScheduleCreateTransaction,
     TopicId,
     TopicMessageSubmitTransaction,
     Timestamp,
@@ -35,7 +39,7 @@ describe("Transaction", function () {
         const transactionId = new TransactionId(account, validStart);
 
         const hexBytes =
-            "0adb012ad8010a6e0a130a0608ab0b10ce0412070800100018ec0718001206080010001803188084af5f2202087832005a440a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f40004a050880ceda0388010012660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a406f7b1823defed495205f67504243abd623bef1eb9dc4053b879b5e25fff382814172d0676464a6a5b7adfc7968ae8af236ac91fd751d632c0412b5f77431930d0adb012ad8010a6e0a130a0608ab0b10ce0412070800100018ec0718001206080010001804188084af5f2202087832005a440a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f40004a050880ceda0388010012660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a408d3fb2b8da90457cc447771361b0e27f784b70664604a5490a135595a69f2bbf2fd725a703174999d25f6f295cd58f116210dffefb94703c34fc8107be0a7908";
+            "0aca012ac7010a5d0a0d0a0608ab0b10ce04120318ec0712021803188084af5f220208785a3f0a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f4a050880ceda0312660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a407415df6bc3284409d8a7ca55f40bc26828520f73d74b9c70f3fe2084d848381a964172c934b5da5b2cf83413bb493222f0d85d70e93e7b61e37982f4c89a03090aca012ac7010a5d0a0d0a0608ab0b10ce04120318ec0712021804188084af5f220208785a3f0a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f4a050880ceda0312660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a40c59520cd2bea5db75573799b7b891d22f9838e25795e85d26a9668c3438741d5c9b324dcb7aedf0483b4855cec333c23fad36b4f0f123d398eb50f6dfaa3d307";
 
         const transaction = await new AccountCreateTransaction()
             .setKeyWithoutAlias(key)
@@ -89,6 +93,105 @@ describe("Transaction", function () {
                 .toTinybars()
                 .toString(),
         ).to.be.equal(new Hbar(1).toTinybars().toString());
+    });
+
+    describe("fromBytes with a custom fee missing its details", function () {
+        /**
+         * @param {HieroProto.proto.ITransactionBody} data
+         * @returns {Uint8Array}
+         */
+        function transactionBytes(data) {
+            const bodyBytes = HieroProto.proto.TransactionBody.encode({
+                transactionID: {
+                    accountID: { accountNum: 1001 },
+                    transactionValidStart: { seconds: 1700000000 },
+                },
+                nodeAccountID: { accountNum: 3 },
+                ...data,
+            }).finish();
+            const signedTransactionBytes =
+                HieroProto.proto.SignedTransaction.encode({
+                    bodyBytes,
+                }).finish();
+
+            return HieroProto.proto.TransactionList.encode({
+                transactionList: [{ signedTransactionBytes }],
+            }).finish();
+        }
+
+        const cases = [
+            [
+                "a token fee with no fee set",
+                { tokenCreation: { customFees: [{}] } },
+                "custom fee must set fixedFee, fractionalFee or royaltyFee",
+            ],
+            [
+                "a fractional fee without its fraction",
+                { tokenCreation: { customFees: [{ fractionalFee: {} }] } },
+                "fractionalAmount is required",
+            ],
+            [
+                "a royalty fee without its fraction",
+                { tokenCreation: { customFees: [{ royaltyFee: {} }] } },
+                "exchangeValueFraction is required",
+            ],
+            [
+                "a fee schedule update fee with no fee set",
+                { tokenFeeScheduleUpdate: { customFees: [{}] } },
+                "custom fee must set fixedFee, fractionalFee or royaltyFee",
+            ],
+            [
+                "a topic create fee without its fixed fee",
+                { consensusCreateTopic: { customFees: [{}] } },
+                "fixedFee is required",
+            ],
+            [
+                "a topic update fee without its fixed fee",
+                { consensusUpdateTopic: { customFees: { fees: [{}] } } },
+                "fixedFee is required",
+            ],
+        ];
+
+        for (const [name, data, message] of cases) {
+            it(`throws for ${name}`, function () {
+                expect(() =>
+                    Transaction.fromBytes(transactionBytes(data)),
+                ).to.throw(Error, message);
+            });
+        }
+
+        it("still decodes complete fees", function () {
+            const transaction = Transaction.fromBytes(
+                transactionBytes({
+                    tokenCreation: {
+                        customFees: [
+                            { fixedFee: { amount: 1 } },
+                            {
+                                fractionalFee: {
+                                    fractionalAmount: {
+                                        numerator: 1,
+                                        denominator: 10,
+                                    },
+                                },
+                            },
+                            {
+                                royaltyFee: {
+                                    exchangeValueFraction: {
+                                        numerator: 1,
+                                        denominator: 20,
+                                    },
+                                },
+                            },
+                        ],
+                    },
+                }),
+            );
+
+            const [fixed, fractional, royalty] = transaction.customFees;
+            expect(fixed).to.be.instanceOf(CustomFixedFee);
+            expect(fractional).to.be.instanceOf(CustomFractionalFee);
+            expect(royalty).to.be.instanceOf(CustomRoyaltyFee);
+        });
     });
 
     describe("fromBytes with 64-bit validStart (e.g. year 2125 in seconds)", function () {
@@ -167,6 +270,149 @@ describe("Transaction", function () {
         expect(transaction.maxTransactionFee.toTinybars().toInt()).to.be.equal(
             1,
         );
+    });
+
+    describe("fromBytes with a missing account or token ID", function () {
+        const account = { accountNum: 2 };
+        const token = { tokenNum: 5 };
+
+        /**
+         * @param {HieroProto.proto.ITransactionBody} data
+         * @returns {Uint8Array}
+         */
+        function transactionBytes(data) {
+            const bodyBytes = HieroProto.proto.TransactionBody.encode({
+                transactionID: {
+                    accountID: { accountNum: 1001 },
+                    transactionValidStart: { seconds: 1700000000 },
+                },
+                nodeAccountID: { accountNum: 3 },
+                ...data,
+            }).finish();
+            const signedTransactionBytes =
+                HieroProto.proto.SignedTransaction.encode({
+                    bodyBytes,
+                }).finish();
+
+            return HieroProto.proto.TransactionList.encode({
+                transactionList: [{ signedTransactionBytes }],
+            }).finish();
+        }
+
+        const cases = [
+            [
+                "an Hbar transfer without an account",
+                {
+                    cryptoTransfer: {
+                        transfers: { accountAmounts: [{ amount: 1 }] },
+                    },
+                },
+                "accountID is required",
+            ],
+            [
+                "a token transfer list without a token",
+                { cryptoTransfer: { tokenTransfers: [{}] } },
+                "token is required",
+            ],
+            [
+                "a token transfer without an account",
+                {
+                    cryptoTransfer: {
+                        tokenTransfers: [{ token, transfers: [{ amount: 1 }] }],
+                    },
+                },
+                "accountID is required",
+            ],
+            [
+                "an NFT transfer without a sender",
+                {
+                    cryptoTransfer: {
+                        tokenTransfers: [
+                            {
+                                token,
+                                nftTransfers: [
+                                    {
+                                        receiverAccountID: account,
+                                        serialNumber: 1,
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                },
+                "senderAccountID is required",
+            ],
+            [
+                "an NFT transfer without a receiver",
+                {
+                    cryptoTransfer: {
+                        tokenTransfers: [
+                            {
+                                token,
+                                nftTransfers: [
+                                    {
+                                        senderAccountID: account,
+                                        serialNumber: 1,
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                },
+                "receiverAccountID is required",
+            ],
+            [
+                "an airdrop token transfer list without a token",
+                { tokenAirdrop: { tokenTransfers: [{}] } },
+                "token is required",
+            ],
+            [
+                "an Hbar allowance without a spender",
+                { cryptoApproveAllowance: { cryptoAllowances: [{}] } },
+                "spender is required",
+            ],
+            [
+                "a token allowance without a token",
+                {
+                    cryptoApproveAllowance: {
+                        tokenAllowances: [{ spender: account }],
+                    },
+                },
+                "tokenId is required",
+            ],
+            [
+                "a token allowance without a spender",
+                {
+                    cryptoApproveAllowance: {
+                        tokenAllowances: [{ tokenId: token }],
+                    },
+                },
+                "spender is required",
+            ],
+            [
+                "an NFT allowance without a token",
+                { cryptoApproveAllowance: { nftAllowances: [{}] } },
+                "tokenId is required",
+            ],
+            [
+                "an NFT allowance deletion without a token",
+                { cryptoDeleteAllowance: { nftAllowances: [{}] } },
+                "tokenId is required",
+            ],
+            [
+                "a rejected NFT without a token",
+                { tokenReject: { rejections: [{ nft: { serialNumber: 1 } }] } },
+                "token_ID is required",
+            ],
+        ];
+
+        for (const [name, data, message] of cases) {
+            it(`throws for ${name}`, function () {
+                expect(() =>
+                    Transaction.fromBytes(transactionBytes(data)),
+                ).to.throw(Error, message);
+            });
+        }
     });
 
     describe("setHighVolume (HIP-1313 high-volume entity creation)", function () {
@@ -336,6 +582,35 @@ describe("Transaction", function () {
         expect(() => Transaction.fromBytes(list)).to.throw(
             /more than one data field/,
         );
+    });
+
+    it("fromBytes decodes a ScheduleCreateTransaction without a scheduled transaction", function () {
+        const bodyBytes = HieroProto.proto.TransactionBody.encode({
+            transactionID: {
+                accountID: { accountNum: 1001 },
+                transactionValidStart: { seconds: 1700000000 },
+            },
+            nodeAccountID: { accountNum: 3 },
+            scheduleCreate: { memo: "memo" },
+        }).finish();
+        const signedTransactionBytes =
+            HieroProto.proto.SignedTransaction.encode({ bodyBytes }).finish();
+        const list = HieroProto.proto.TransactionList.encode({
+            transactionList: [{ signedTransactionBytes }],
+        }).finish();
+
+        const transaction = Transaction.fromBytes(list);
+
+        // The getters throw on a frozen transaction (#4681), and there is no
+        // getter for the scheduled transaction, so this reads the fields.
+        expect(transaction).to.be.instanceOf(ScheduleCreateTransaction);
+        expect(transaction._scheduledTransaction).to.be.null;
+        expect(transaction._scheduleMemo).to.equal("memo");
+
+        const decoded = Transaction.fromBytes(transaction.toBytes());
+
+        expect(decoded).to.be.instanceOf(ScheduleCreateTransaction);
+        expect(decoded._scheduledTransaction).to.be.null;
     });
 
     it("fromBytes fails for empty bytes", function () {
@@ -796,7 +1071,7 @@ describe("Transaction", function () {
         // Declare integer number from float number
         const INTEGER_NUMBER = Math.floor(FLOAT_NUMBER);
 
-        // Declare diffrent number types
+        // Declare different number types
         const NUMBERS = {
             INTEGER: INTEGER_NUMBER,
             FLOAT: FLOAT_NUMBER,
@@ -1229,7 +1504,7 @@ describe("Transaction", function () {
         const transactionId = new TransactionId(account, validStart);
 
         const hexBytes =
-            "0adb012ad8010a6e0a130a0608ab0b10ce0412070800100018ec0718001206080010001803188084af5f2202087832005a440a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f40004a050880ceda0388010012660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a406f7b1823defed495205f67504243abd623bef1eb9dc4053b879b5e25fff382814172d0676464a6a5b7adfc7968ae8af236ac91fd751d632c0412b5f77431930d0adb012ad8010a6e0a130a0608ab0b10ce0412070800100018ec0718001206080010001804188084af5f2202087832005a440a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f40004a050880ceda0388010012660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a408d3fb2b8da90457cc447771361b0e27f784b70664604a5490a135595a69f2bbf2fd725a703174999d25f6f295cd58f116210dffefb94703c34fc8107be0a7908";
+            "0aca012ac7010a5d0a0d0a0608ab0b10ce04120318ec0712021803188084af5f220208785a3f0a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f4a050880ceda0312660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a407415df6bc3284409d8a7ca55f40bc26828520f73d74b9c70f3fe2084d848381a964172c934b5da5b2cf83413bb493222f0d85d70e93e7b61e37982f4c89a03090aca012ac7010a5d0a0d0a0608ab0b10ce04120318ec0712021804188084af5f220208785a3f0a2212206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc4830ffffffffffffffff7f38ffffffffffffffff7f4a050880ceda0312660a640a206e0433faf04e8a674a114ed04d27bd43b0549a2ed69c9709a5a2058922c0cc481a40c59520cd2bea5db75573799b7b891d22f9838e25795e85d26a9668c3438741d5c9b324dcb7aedf0483b4855cec333c23fad36b4f0f123d398eb50f6dfaa3d307";
 
         const transaction = await new AccountCreateTransaction()
             .setKeyWithoutAlias(key)

@@ -669,7 +669,7 @@ describe("TransactionIntegration", function () {
                     transactionFromBytes._transactionIds.isEmpty,
                 ).to.be.equal(true);
 
-                // 4. Set node accoutn ids
+                // 4. Set node account ids
                 const nodeAccountId = new AccountId(3);
                 transactionFromBytes.setNodeAccountIds([nodeAccountId]);
                 expect(
@@ -759,6 +759,9 @@ describe("TransactionIntegration", function () {
 
     describe("HIP-1300", function () {
         const MAXIMUM_TRANSACTION_SIZE = 130000;
+        // Fail fast if the node never answers instead of holding the job
+        // for the client's default 2 minute request timeout.
+        const REQUEST_TIMEOUT = 30000;
 
         it("should create a transaction with more than 6kbs of data with signatures", async function () {
             const client = NodeClient.forNetwork(env.client.network, {
@@ -774,7 +777,9 @@ describe("TransactionIntegration", function () {
                 transaction = await transaction.sign(PrivateKey.generate());
             }
 
-            await (await transaction.execute(client)).getReceipt(client);
+            await (
+                await transaction.execute(client, REQUEST_TIMEOUT)
+            ).getReceipt(client);
         });
 
         it("should create a transaction with more than 6kbs of data in a file", async function () {
@@ -795,12 +800,17 @@ describe("TransactionIntegration", function () {
 
             let err;
             try {
-                await (await transaction.execute(client)).getReceipt(client);
+                await (
+                    await transaction.execute(client, REQUEST_TIMEOUT)
+                ).getReceipt(client);
             } catch (error) {
-                err = error.status.toString().includes("TRANSACTION_OVERSIZE");
+                err = error;
             }
 
-            expect(err).to.be.true;
+            expect(
+                err?.status,
+                `expected TRANSACTION_OVERSIZE, got: ${err}`,
+            ).to.equal(Status.TransactionOversize);
         });
 
         it("should not create a transaction with more than 6kbs of data with signatures without system account", async function () {
@@ -816,12 +826,17 @@ describe("TransactionIntegration", function () {
 
             let err;
             try {
-                await (await transaction.execute(client)).getReceipt(client);
+                await (
+                    await transaction.execute(client, REQUEST_TIMEOUT)
+                ).getReceipt(client);
             } catch (error) {
-                err = error.status.toString().includes("TRANSACTION_OVERSIZE");
+                err = error;
             }
 
-            expect(err).to.be.true;
+            expect(
+                err?.status,
+                `expected TRANSACTION_OVERSIZE, got: ${err}`,
+            ).to.equal(Status.TransactionOversize);
         });
     });
 
@@ -1050,7 +1065,7 @@ describe("TransactionIntegration", function () {
             const clientTwoNodes = {
                 "54.176.199.109:50211": new AccountId(7),
                 "35.155.49.147:50211": new AccountId(8),
-                "127.0.0.1:50211": new AccountId(3),
+                "127.0.0.1:35211": new AccountId(3),
                 "34.106.102.218:50211": new AccountId(8),
             };
 

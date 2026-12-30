@@ -133,7 +133,7 @@ export default class Mnemonic {
      * @returns {Promise<PrivateKey>}
      */
     toPrivateKey(passphrase = "") {
-        // eslint-disable-next-line deprecation/deprecation
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
         return this.toEd25519PrivateKey(passphrase);
     }
 
@@ -353,9 +353,6 @@ export default class Mnemonic {
                     unknownWordIndices,
                 );
             }
-
-            // FIXME: calculate checksum and compare
-            // https://github.com/bitcoinjs/bip39/blob/master/ts_src/index.ts#L112
 
             const bits = this.words
                 .map((word) => {

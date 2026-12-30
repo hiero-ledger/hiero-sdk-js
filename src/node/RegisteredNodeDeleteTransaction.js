@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Long from "long";
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 
 /**
  * @namespace proto
@@ -21,8 +19,9 @@ import Transaction, {
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
+ * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
  * @typedef {import("../transaction/TransactionId.js").default} TransactionId
- * @typedef {import("../client/Client.js").default<*, *>} Client
+ * @typedef {import("../client/Client.js").default<Channel, MirrorChannel>} Client
  * @typedef {import("../account/AccountId.js").default} AccountId
  */
 
@@ -153,9 +152,3 @@ export default class RegisteredNodeDeleteTransaction extends Transaction {
         return `RegisteredNodeDeleteTransaction:${timestamp.toString()}`;
     }
 }
-
-TRANSACTION_REGISTRY.set(
-    "registeredNodeDelete",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    RegisteredNodeDeleteTransaction._fromProtobuf,
-);

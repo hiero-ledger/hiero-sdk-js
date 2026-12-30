@@ -1,4 +1,5 @@
 import {
+    Client,
     PrivateKey,
     TokenUpdateTransaction,
     TransactionId,
@@ -7,6 +8,7 @@ import {
     TokenKeyValidation,
     TokenId,
 } from "../../src/index.js";
+import BadEntityIdError from "../../src/BadEntityIdError.js";
 import Duration from "../../src/Duration.js";
 import Long from "long";
 
@@ -312,5 +314,144 @@ describe("TokenUpdateTransaction", function () {
 
             expect(tx.autoRenewPeriod.seconds.toNumber()).to.equal(7000);
         });
+    });
+
+    describe("clearTokenMemo", function () {
+        it("should send an empty memo wrapper when the memo is cleared", function () {
+            const tx = new TokenUpdateTransaction()
+                .setTokenMemo("old memo")
+                .clearTokenMemo();
+
+            expect(tx.tokenMemo).to.equal("");
+            expect(tx._makeTransactionData().memo).to.deep.equal({
+                value: "",
+            });
+        });
+
+        it("should keep an explicitly empty memo through a bytes round trip", function () {
+            const tx = new TokenUpdateTransaction().clearTokenMemo();
+            const tx2 = TokenUpdateTransaction.fromBytes(tx.toBytes());
+
+            expect(tx2.tokenMemo).to.equal("");
+            expect(tx2._makeTransactionData().memo).to.deep.equal({
+                value: "",
+            });
+        });
+
+        it("should not send a memo wrapper when the memo was never set", function () {
+            const tx = new TokenUpdateTransaction();
+
+            expect(tx._makeTransactionData().memo).to.be.null;
+        });
+    });
+
+    describe("_validateChecksums", function () {
+        let mainnet, testnet;
+
+        beforeEach(function () {
+            mainnet = Client.forMainnet({ scheduleNetworkUpdate: false });
+            testnet = Client.forTestnet({ scheduleNetworkUpdate: false });
+        });
+
+        afterEach(function () {
+            mainnet.close();
+            testnet.close();
+        });
+
+        it("should check the token ID checksum", function () {
+            const tx = new TokenUpdateTransaction().setTokenId(
+                TokenId.fromString("0.0.123-vfmkw"),
+            );
+
+            expect(() => tx._validateChecksums(mainnet)).to.not.throw();
+            expect(() => tx._validateChecksums(testnet)).to.throw(
+                BadEntityIdError,
+            );
+        });
+
+        it("should check the treasury account checksum", function () {
+            const treasury = new AccountId(0, 0, 123);
+            treasury._checksum = "vfmkw";
+
+            const tx = new TokenUpdateTransaction().setTreasuryAccountId(
+                treasury,
+            );
+
+            expect(() => tx._validateChecksums(mainnet)).to.not.throw();
+            expect(() => tx._validateChecksums(testnet)).to.throw(
+                BadEntityIdError,
+            );
+        });
+
+        it("should check the auto renew account checksum", function () {
+            const autoRenew = new AccountId(0, 0, 123);
+            autoRenew._checksum = "vfmkw";
+
+            const tx = new TokenUpdateTransaction().setAutoRenewAccountId(
+                autoRenew,
+            );
+
+            expect(() => tx._validateChecksums(mainnet)).to.not.throw();
+            expect(() => tx._validateChecksums(testnet)).to.throw(
+                BadEntityIdError,
+            );
+        });
+
+        it("should skip unset fields", function () {
+            expect(() =>
+                new TokenUpdateTransaction()._validateChecksums(testnet),
+            ).to.not.throw();
+        });
+    });
+
+    describe("_execute", function () {
+        it("should call token.updateToken() with the request", async function () {
+            const request = {};
+            const response = {};
+            const calls = [];
+            const channel = {
+                token: {
+                    updateToken: (arg) => {
+                        calls.push(arg);
+                        return Promise.resolve(response);
+                    },
+                },
+            };
+
+            expect(
+                await new TokenUpdateTransaction()._execute(channel, request),
+            ).to.equal(response);
+            expect(calls).to.deep.equal([request]);
+            expect(calls[0]).to.equal(request);
+        });
+    });
+
+    describe("_getLogId", function () {
+        it("should include the class name and valid start", function () {
+            const validStart = new Timestamp(1596210382, 0);
+            const tx = new TokenUpdateTransaction()
+                .setNodeAccountIds([new AccountId(0, 0, 3)])
+                .setTransactionId(
+                    TransactionId.withValidStart(
+                        new AccountId(0, 0, 1001),
+                        validStart,
+                    ),
+                )
+                .freeze();
+
+            expect(tx._getLogId()).to.equal(
+                `TokenUpdateTransaction:${validStart.toString()}`,
+            );
+        });
+    });
+});
+
+describe("deprecated", function () {
+    it("setsupplyKey sets supplyKey and returns the transaction", function () {
+        const key = PrivateKey.generateED25519().publicKey;
+        const transaction = new TokenUpdateTransaction();
+
+        expect(transaction.setsupplyKey(key)).to.equal(transaction);
+        expect(transaction.supplyKey).to.equal(key);
     });
 });

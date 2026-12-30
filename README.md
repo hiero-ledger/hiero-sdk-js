@@ -41,6 +41,16 @@ The SDK is also available as a UMD (Universal Module Definition) build, which ca
 
 When using the UMD build in the browser, the SDK will be available as a global variable `sdk`. A minified version is also available at `dist/umd.min.js`.
 
+## Troubleshooting
+
+### `INVALID_SIGNATURE` at precheck
+
+If a transaction fails precheck with `INVALID_SIGNATURE` and the key parses cleanly, check that the operator **account ID** and **private key** belong together, and that the key type matches the account (ECDSA vs ED25519). A valid key for a different account still produces `INVALID_SIGNATURE`.
+
+### Wrong-length or wrong-type key input
+
+`PrivateKey.fromStringECDSA` / `fromStringED25519` expect a 32-byte private key (hex). Passing an EVM address (20 bytes) or another key type throws a `BadKeyError` that reports the expected vs actual byte length (or rejects a non-ECDSA DER encoding) instead of an opaque cryptography error.
+
 ## Build
 
 ### Prerequisites
@@ -148,7 +158,7 @@ The SDK does not import this polyfill for you — you must import it yourself at
 ```js
 import "react-native-get-random-values";
 
-import { Client, PrivateKey } from "@hashgraph/sdk";
+import { Client, PrivateKey } from "@hiero-ledger/sdk";
 ```
 
 After installation, the native dependency must be linked for the respective platforms:
@@ -305,7 +315,7 @@ task test:integration
 task solo:pause
 ```
 
-For detailed setup instructions, troubleshooting, and advanced usage, see the [Solo Setup Guide](./manual/SOLO_SETUP.md).
+For detailed setup instructions, troubleshooting, and advanced usage, see the [Solo Quick Reference](./manual/SOLO_QUICK_REFERENCE.md).
 
 ### Prerequisites
 
@@ -314,10 +324,10 @@ Before setting up Solo, ensure you have:
 -   Docker Desktop (or Docker Engine)
 -   Kind (Kubernetes in Docker)
 -   kubectl
--   Node.js v18+ (comes with npm)
+-   Node.js 22.12 or newer (comes with npm)
 -   Solo CLI installed globally: `npm install -g @hashgraph/solo@latest`
 
-See the [Solo Setup Guide](./manual/SOLO_SETUP.md#prerequisites) for installation instructions.
+See the [official Solo documentation](https://solo.hiero.org/docs/simple-solo-setup/system-readiness/) for installation instructions.
 
 ## Running Tests
 
@@ -367,7 +377,7 @@ These tests validate that the SDK can correctly handle node address changes and 
 
 1. Verify Solo services are running: `task solo:status`
 2. For dynamic address book test failures, ensure you're using dual-node setup and `/etc/hosts` is configured
-3. Check the troubleshooting section in the [Solo Setup Guide](./manual/SOLO_SETUP.md#troubleshooting)
+3. Check the troubleshooting section in the [Solo Quick Reference](./manual/SOLO_QUICK_REFERENCE.md#quick-troubleshooting)
 4. Try a complete reset: `task solo:teardown && task solo:setup`
 
 ## Contributing

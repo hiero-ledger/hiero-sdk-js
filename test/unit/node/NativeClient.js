@@ -1,9 +1,15 @@
+import { vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { AccountId, LedgerId, FileId } from "../../../src/index.js";
 import NativeClient from "../../../src/client/NativeClient.js";
 import AddressBookQueryWeb from "../../../src/network/AddressBookQueryWeb.js";
-import { WebNetwork } from "../../../src/constants/ClientConstants.js";
+import NativeChannel from "../../../src/channel/NativeChannel.js";
+import NativeMirrorChannel from "../../../src/channel/NativeMirrorChannel.js";
+import {
+    MirrorNetwork,
+    WebNetwork,
+} from "../../../src/constants/ClientConstants.js";
 import {
     MAINNET,
     WEB_TESTNET,
@@ -120,6 +126,99 @@ describe("NativeClient", function () {
             // Check if the Map contains the expected key-value pair
             expect(client._network._network.has("0.0.5")).to.be.true;
         });
+
+        it("should set mirrorNetwork from string 'mainnet'", function () {
+            const client = new NativeClient({ mirrorNetwork: "mainnet" });
+            expect(client.mirrorNetwork).to.deep.equal(MirrorNetwork.MAINNET);
+        });
+
+        it("should set mirrorNetwork from string 'testnet'", function () {
+            const client = new NativeClient({ mirrorNetwork: "testnet" });
+            expect(client.mirrorNetwork).to.deep.equal(MirrorNetwork.TESTNET);
+        });
+
+        it("should set mirrorNetwork from string 'previewnet'", function () {
+            const client = new NativeClient({ mirrorNetwork: "previewnet" });
+            expect(client.mirrorNetwork).to.deep.equal(
+                MirrorNetwork.PREVIEWNET,
+            );
+        });
+
+        it("should set mirrorNetwork from string 'local-node'", function () {
+            const client = new NativeClient({ mirrorNetwork: "local-node" });
+            expect(client.mirrorNetwork).to.deep.equal(
+                MirrorNetwork.LOCAL_NODE,
+            );
+        });
+
+        it("should wrap custom mirrorNetwork string as array", function () {
+            const client = new NativeClient({
+                mirrorNetwork: "mirror.example.com:443",
+            });
+            expect(client.mirrorNetwork).to.deep.equal([
+                "mirror.example.com:443",
+            ]);
+        });
+
+        it("should set mirrorNetwork from array of addresses", function () {
+            const mirrors = ["mirror.example.com:443"];
+            const client = new NativeClient({ mirrorNetwork: mirrors });
+            expect(client.mirrorNetwork).to.deep.equal(mirrors);
+        });
+
+        it("should override named network default mirrorNetwork when mirrorNetwork prop is provided", function () {
+            const client = new NativeClient({
+                network: "mainnet",
+                mirrorNetwork: ["mirror.example.com:443"],
+            });
+            expect(client.mirrorNetwork).to.deep.equal([
+                "mirror.example.com:443",
+            ]);
+        });
+
+        it("should override named network default mirrorNetwork with named mirrorNetwork", function () {
+            const client = new NativeClient({
+                network: "mainnet",
+                mirrorNetwork: "testnet",
+            });
+            expect(client.mirrorNetwork).to.deep.equal(MirrorNetwork.TESTNET);
+        });
+    });
+
+    describe("fromConfig", function () {
+        it("should create a client from JSON string with mirrorNetwork", function () {
+            const client = NativeClient.fromConfig(
+                JSON.stringify({
+                    network: "mainnet",
+                    mirrorNetwork: ["mirror.example.com:443"],
+                }),
+            );
+            expect(client).to.be.instanceOf(NativeClient);
+            expect(client._network._ledgerId).to.equal(LedgerId.MAINNET);
+            expect(client.mirrorNetwork).to.deep.equal([
+                "mirror.example.com:443",
+            ]);
+        });
+
+        it("should create a client from configuration object with mirrorNetwork", function () {
+            const client = NativeClient.fromConfig({
+                network: "mainnet",
+                mirrorNetwork: ["mirror.example.com:443"],
+            });
+            expect(client).to.be.instanceOf(NativeClient);
+            expect(client._network._ledgerId).to.equal(LedgerId.MAINNET);
+            expect(client.mirrorNetwork).to.deep.equal([
+                "mirror.example.com:443",
+            ]);
+        });
+
+        it("should create a client from configuration object with mirrorNetwork alone", function () {
+            const client = NativeClient.fromConfig({
+                mirrorNetwork: "testnet",
+            });
+            expect(client).to.be.instanceOf(NativeClient);
+            expect(client.mirrorNetwork).to.deep.equal(MirrorNetwork.TESTNET);
+        });
     });
 
     describe("static factory methods", function () {
@@ -189,6 +288,47 @@ describe("NativeClient", function () {
             const customNetwork = { "127.0.0.1:50211": "0.0.3" };
             client.setNetwork(customNetwork);
             expect(client._network._network.has("0.0.3")).to.be.true;
+        });
+
+        it("takes the shard and realm from a node map", function () {
+            const client = new NativeClient();
+
+            client.setNetwork({ "127.0.0.1:50211": "1.2.3" });
+
+            expect(client.shard).to.equal(1);
+            expect(client.realm).to.equal(2);
+        });
+
+        it("resets to shard 0, realm 0 for a named network", function () {
+            for (const name of ["testnet", "mainnet", "previewnet"]) {
+                const client = new NativeClient({
+                    network: { "127.0.0.1:50211": "1.2.3" },
+                    scheduleNetworkUpdate: false,
+                });
+
+                client.setNetwork(name);
+
+                expect(client.shard, name).to.equal(0);
+                expect(client.realm, name).to.equal(0);
+            }
+        });
+
+        it("throws for nodes in different shards or realms and changes nothing", function () {
+            const client = new NativeClient({
+                network: { "127.0.0.1:50211": "1.2.3" },
+                scheduleNetworkUpdate: false,
+            });
+
+            expect(() =>
+                client.setNetwork({
+                    "127.0.0.1:50211": "1.2.3",
+                    "127.0.0.1:51211": "1.3.4",
+                }),
+            ).to.throw(
+                "Network is not valid, all nodes must be in the same shard and realm",
+            );
+            expect(client.shard).to.equal(1);
+            expect(client.realm).to.equal(2);
         });
     });
 
@@ -2091,6 +2231,252 @@ describe("NativeClient", function () {
                     createNetworkAddressNodeSet(WEB_PREVIEWNET);
                 expect(networkEntries).to.deep.equal(previewnetEntries);
             });
+        });
+
+        describe("forMirrorNetwork", function () {
+            it("should create client with testnet mirror network and update network", async function () {
+                server.use(
+                    http.get(
+                        "https://testnet.mirrornode.hedera.com/api/v1/network/nodes",
+                        ({ request }) => {
+                            const url = new URL(request.url);
+                            const fileId = url.searchParams.get("file.id");
+
+                            if (fileId === FileId.ADDRESS_BOOK.toString()) {
+                                return HttpResponse.json(
+                                    generateAddressBookResponse(WEB_TESTNET),
+                                );
+                            }
+
+                            return HttpResponse.json({ nodes: [] });
+                        },
+                    ),
+                );
+
+                const client = await NativeClient.forMirrorNetwork("testnet");
+
+                expect(client).to.be.instanceOf(NativeClient);
+                expect(client.network).to.not.be.empty;
+                expect(client.mirrorNetwork).to.deep.equal(
+                    MirrorNetwork.TESTNET,
+                );
+
+                const networkEntries = createNetworkAddressNodeSet(
+                    client.network,
+                );
+                const testnetEntries = createNetworkAddressNodeSet(WEB_TESTNET);
+                expect(networkEntries).to.deep.equal(testnetEntries);
+            });
+
+            it("should create client with custom mirror network and update network", async function () {
+                server.use(
+                    http.get(
+                        "https://custom-mirror.example.com/api/v1/network/nodes",
+                        ({ request }) => {
+                            const url = new URL(request.url);
+                            const fileId = url.searchParams.get("file.id");
+
+                            if (fileId === FileId.ADDRESS_BOOK.toString()) {
+                                return HttpResponse.json(
+                                    generateAddressBookResponse(WEB_TESTNET),
+                                );
+                            }
+
+                            return HttpResponse.json({ nodes: [] });
+                        },
+                    ),
+                );
+
+                const client = await NativeClient.forMirrorNetwork([
+                    "custom-mirror.example.com:443",
+                ]);
+
+                expect(client).to.be.instanceOf(NativeClient);
+                expect(client.network).to.not.be.empty;
+                expect(client.mirrorNetwork).to.deep.equal([
+                    "custom-mirror.example.com:443",
+                ]);
+
+                const networkEntries = createNetworkAddressNodeSet(
+                    client.network,
+                );
+                const testnetEntries = createNetworkAddressNodeSet(WEB_TESTNET);
+                expect(networkEntries).to.deep.equal(testnetEntries);
+            });
+        });
+    });
+
+    describe("fromConfig", function () {
+        it("creates a client from a JSON string", function () {
+            const client = NativeClient.fromConfig(
+                JSON.stringify({
+                    network: "testnet",
+                    scheduleNetworkUpdate: false,
+                }),
+            );
+
+            expect(client).to.be.instanceOf(NativeClient);
+            expect(client.ledgerId).to.equal(LedgerId.TESTNET);
+            client.close();
+        });
+
+        it("creates a client from a configuration object", function () {
+            const client = NativeClient.fromConfig({
+                network: { "127.0.0.1:50211": "0.0.3" },
+                scheduleNetworkUpdate: false,
+            });
+
+            expect(client).to.be.instanceOf(NativeClient);
+            expect(client.network).to.deep.equal({
+                "127.0.0.1:50211": new AccountId(3),
+            });
+            client.close();
+        });
+    });
+
+    describe("setMirrorNetwork", function () {
+        let client;
+
+        beforeEach(function () {
+            client = new NativeClient({ scheduleNetworkUpdate: false });
+        });
+
+        afterEach(function () {
+            client.close();
+        });
+
+        it("sets the mainnet mirror node for 'mainnet'", function () {
+            expect(client.setMirrorNetwork("mainnet")).to.equal(client);
+            expect(client.mirrorNetwork).to.deep.equal([
+                "mainnet-public.mirrornode.hedera.com:443",
+            ]);
+        });
+
+        it("sets the testnet mirror node for 'testnet'", function () {
+            client.setMirrorNetwork("testnet");
+            expect(client.mirrorNetwork).to.deep.equal([
+                "testnet.mirrornode.hedera.com:443",
+            ]);
+        });
+
+        it("sets the previewnet mirror node for 'previewnet'", function () {
+            client.setMirrorNetwork("previewnet");
+            expect(client.mirrorNetwork).to.deep.equal([
+                "previewnet.mirrornode.hedera.com:443",
+            ]);
+        });
+
+        it("sets the local mirror node for 'local-node'", function () {
+            client.setMirrorNetwork("local-node");
+            expect(client.mirrorNetwork).to.deep.equal(["127.0.0.1:38081"]);
+        });
+
+        it("uses any other string as the mirror node address", function () {
+            client.setMirrorNetwork("mirror.example.com:443");
+            expect(client.mirrorNetwork).to.deep.equal([
+                "mirror.example.com:443",
+            ]);
+        });
+
+        it("uses an array as the mirror node addresses", function () {
+            client.setMirrorNetwork(["127.0.0.1:5600", "127.0.0.1:5601"]);
+            expect(client.mirrorNetwork).to.have.members([
+                "127.0.0.1:5600",
+                "127.0.0.1:5601",
+            ]);
+        });
+    });
+
+    describe("updateNetwork", function () {
+        afterEach(function () {
+            vi.restoreAllMocks();
+        });
+
+        it("returns the client without querying while an update is running", async function () {
+            const client = NativeClient.forNetwork({
+                "127.0.0.1:50211": "0.0.3",
+            });
+            let rejectQuery;
+            const execute = vi
+                .spyOn(AddressBookQueryWeb.prototype, "execute")
+                .mockImplementation(
+                    () =>
+                        new Promise((resolve, reject) => {
+                            rejectQuery = reject;
+                        }),
+                );
+
+            const running = client.updateNetwork();
+
+            expect(await client.updateNetwork()).to.equal(client);
+            expect(execute).toHaveBeenCalledTimes(1);
+
+            rejectQuery(new Error("mirror node unavailable"));
+            expect(await running).to.equal(client);
+            expect(client._isUpdatingNetwork).to.be.false;
+            client.close();
+        });
+
+        it("logs the error and keeps the network when the update fails", async function () {
+            const client = NativeClient.forNetwork({
+                "127.0.0.1:50211": "0.0.3",
+            });
+            const logger = { trace: vi.fn() };
+            client.setLogger(logger);
+
+            expect(await client.updateNetwork()).to.equal(client);
+
+            expect(logger.trace).toHaveBeenCalledWith(
+                "failed to update client address book: Client has no mirror network configured or no healthy mirror nodes are available",
+            );
+            expect(client.network).to.deep.equal({
+                "127.0.0.1:50211": new AccountId(3),
+            });
+            client.close();
+        });
+
+        it("logs a thrown value that is not an Error", async function () {
+            const client = NativeClient.forNetwork({
+                "127.0.0.1:50211": "0.0.3",
+            });
+            vi.spyOn(
+                AddressBookQueryWeb.prototype,
+                "execute",
+            ).mockRejectedValue("mirror node unavailable");
+            const logger = { trace: vi.fn() };
+            client.setLogger(logger);
+
+            await client.updateNetwork();
+
+            expect(logger.trace).toHaveBeenCalledWith(
+                "failed to update client address book: mirror node unavailable",
+            );
+            client.close();
+        });
+    });
+
+    describe("channel factories", function () {
+        it("_createNetworkChannel() returns a factory for NativeChannel", function () {
+            const client = new NativeClient({ scheduleNetworkUpdate: false });
+
+            const channel = client._createNetworkChannel()("127.0.0.1:50211");
+
+            expect(channel).to.be.instanceOf(NativeChannel);
+            expect(channel._address).to.equal("127.0.0.1:50211");
+            channel.close();
+            client.close();
+        });
+
+        it("_createMirrorNetworkChannel() returns a factory for NativeMirrorChannel", function () {
+            const client = new NativeClient({ scheduleNetworkUpdate: false });
+
+            const channel =
+                client._createMirrorNetworkChannel()("127.0.0.1:5600");
+
+            expect(channel).to.be.instanceOf(NativeMirrorChannel);
+            expect(channel._address).to.equal("127.0.0.1:5600");
+            channel.close();
+            client.close();
         });
     });
 });

@@ -9,10 +9,6 @@ import * as hex from "../encoding/hex.js";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import BigNumber from "bignumber.js";
 import * as util from "../util.js";
-import { AbiCoder, getBytes } from "ethers";
-
-const defaultAbiCoder = AbiCoder.defaultAbiCoder();
-
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import EvmAddress from "../EvmAddress.js";
 
@@ -1417,7 +1413,8 @@ export default class ContractFunctionParameters {
  */
 function argumentToBytes(param, ty) {
     let value = new Uint8Array(32);
-    let valueView = util.safeView(value);
+    /** @type {DataView} */
+    let valueView;
     /** @type {Uint8Array} */
     let par;
 
@@ -1688,23 +1685,10 @@ function argumentToBytes(param, ty) {
         case ArgumentType.int248:
         case ArgumentType.int256:
         case ArgumentType.uint256: {
-            let paramToHex = param.toString(16);
-
-            // @ts-ignore
-            if (param > 0 || param == 0) {
-                paramToHex = "0x" + paramToHex;
-            } else {
-                paramToHex =
-                    paramToHex.slice(0, 1) + "0x" + paramToHex.slice(1);
-            }
-
-            const encodedData = defaultAbiCoder.encode(
-                [solidityTypeToString(ty)],
-                [paramToHex],
+            return encodeAbiInteger(
+                /** @type {number | BigNumber} */ (param),
+                solidityTypeToString(ty),
             );
-
-            const dataToArrayify = getBytes(encodedData);
-            return dataToArrayify;
         }
         case ArgumentType.address:
             value.set(/** @type {Uint8Array} */ (param), 32 - 20);
@@ -1713,8 +1697,6 @@ function argumentToBytes(param, ty) {
             value[31] = /** @type {boolean} */ (param) ? 1 : 0;
             return value;
         case ArgumentType.func:
-            value.set(/** @type {Uint8Array} */ (param), 32 - 24);
-            return value;
         case ArgumentType.bytes32:
             value.set(/** @type {Uint8Array} */ (param), 0);
             return value;
@@ -1723,7 +1705,7 @@ function argumentToBytes(param, ty) {
         // So if will assume is already correctly updated to being a Uint8Array of UTF-8 string
         case ArgumentType.bytes:
         case ArgumentType.string: {
-            // If value is of type string, encode it in UTF-8 format and conver it to Uint8Array
+            // If value is of type string, encode it in UTF-8 format and convert it to Uint8Array
             // Required because JS Strings are UTF-16
 
             par =
@@ -1753,6 +1735,52 @@ function argumentToBytes(param, ty) {
             return value;
         }
         default:
-            throw new Error(`Unsupported argument type: ${ty.toString()}`);
+            throw new Error(`Unsupported argument type: ${ty.ty}`);
     }
+}
+
+/**
+ * ABI-encode an `intN`/`uintN` value as a single 32-byte word: big-endian,
+ * two's complement for negative values. Throws if the value does not fit the
+ * given width, matching the range checks of the ethers ABI coder.
+ *
+ * @param {number | BigNumber} param
+ * @param {string} type e.g. `"int8"` or `"uint256"`
+ * @returns {Uint8Array}
+ */
+function encodeAbiInteger(param, type) {
+    const match = /^(u?)int(\d+)$/.exec(type);
+    if (match == null) {
+        throw new Error(`Unsupported integer type: ${type}`);
+    }
+    const signed = match[1] === "";
+    const bits = BigInt(match[2]);
+
+    const text = param.toString(16);
+    const negative = text.startsWith("-");
+    const digits = negative ? text.slice(1) : text;
+    if (!/^[0-9a-f]+$/i.test(digits)) {
+        throw new Error(`invalid ${type} value: ${param.toString()}`);
+    }
+    let value = BigInt(`0x${digits}`);
+    if (negative) {
+        value = -value;
+    }
+
+    const min = signed ? -(1n << (bits - 1n)) : 0n;
+    const max = signed ? (1n << (bits - 1n)) - 1n : (1n << bits) - 1n;
+    if (value < min || value > max) {
+        throw new Error(`value out-of-bounds for ${type}: ${param.toString()}`);
+    }
+
+    if (value < 0n) {
+        value += 1n << 256n;
+    }
+
+    const result = new Uint8Array(32);
+    for (let i = 31; i >= 0 && value > 0n; i--) {
+        result[i] = Number(value & 0xffn);
+        value >>= 8n;
+    }
+    return result;
 }

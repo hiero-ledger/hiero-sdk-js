@@ -294,7 +294,7 @@ describe("TokenRejectIntegrationTest", function () {
                 ).getReceipt(env.client);
 
                 try {
-                    // reject token on frozen account for thsi token
+                    // reject token on frozen account for this token
                     await (
                         await (
                             await new TokenRejectTransaction()

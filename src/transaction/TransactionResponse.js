@@ -138,7 +138,7 @@ export default class TransactionResponse {
             // The receipt needs to be called in order to wait for transaction to be included in the consensus. Otherwise we are going to get "DUPLICATE_TRANSACTION".
             await this.getReceiptQuery(client).execute(client);
             return this.getRecordQuery(client).execute(client);
-        } catch (e) {
+        } catch {
             return this.getRecordQuery(client).execute(client);
         }
     }
@@ -316,8 +316,6 @@ export default class TransactionResponse {
                     "Transaction or Transaction ID is null after reset",
                 );
             }
-            // need to set the transactionId again in case we are doing getRecord afterwards
-            this.transactionId = this.transaction.transactionId;
             if (i > 0) {
                 // Wait with exponential backoff before retrying
                 await wait(Math.min(BACKOFF, MAX_BACKOFF));
@@ -325,8 +323,8 @@ export default class TransactionResponse {
             }
 
             try {
-                this.transaction._resetTransaction(client);
                 const resp = await this.transaction.execute(client);
+                this.transactionId = resp.transactionId;
 
                 const receipt = await new TransactionReceiptQuery()
                     .setTransactionId(resp.transactionId)

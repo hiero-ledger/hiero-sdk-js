@@ -3,9 +3,7 @@
 import Hbar from "../Hbar.js";
 import TokenId from "../token/TokenId.js";
 import AccountId from "./AccountId.js";
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 import Transfer from "../Transfer.js";
 import TokenTransfer from "../token/TokenTransfer.js";
 import HbarTransferMap from "./HbarTransferMap.js";
@@ -187,6 +185,19 @@ export default class TransferTransaction extends AbstractTokenTransferTransactio
 
         for (const transfer of this._hbarTransfers) {
             if (transfer.accountId.compare(account) === 0) {
+                // Merging must not silently drop a hook or an approval:
+                // carry both over, and refuse to pick between two
+                // different hooks for the same account.
+                if (hookCall != null) {
+                    if (transfer.hookCall == null) {
+                        transfer.hookCall = hookCall;
+                    } else if (!transfer.hookCall.equals(hookCall)) {
+                        throw new Error(
+                            "conflicting hooks for the same account transfer",
+                        );
+                    }
+                }
+                transfer.isApproved = transfer.isApproved || isApproved;
                 transfer.amount = Hbar.fromTinybars(
                     transfer.amount.toTinybars().add(hbars.toTinybars()),
                 );
@@ -440,8 +451,3 @@ export default class TransferTransaction extends AbstractTokenTransferTransactio
         return `TransferTransaction:${timestamp.toString()}`;
     }
 }
-
-TRANSACTION_REGISTRY.set(
-    "cryptoTransfer",
-    TransferTransaction._fromProtobuf.bind(null),
-);

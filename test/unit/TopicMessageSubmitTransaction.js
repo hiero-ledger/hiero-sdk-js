@@ -1,4 +1,5 @@
 import {
+    ScheduleCreateTransaction,
     TopicMessageSubmitTransaction,
     AccountId,
     Timestamp,
@@ -33,11 +34,9 @@ describe("TopicMessageSubmitTransaction", function () {
         const topicMessageSubmitTransaction =
             new TopicMessageSubmitTransaction();
 
-        try {
-            topicMessageSubmitTransaction.setMessage();
-        } catch (error) {
-            expect(error.message).to.eql(util.REQUIRE_NON_NULL_ERROR);
-        }
+        expect(() => topicMessageSubmitTransaction.setMessage()).to.throw(
+            util.REQUIRE_NON_NULL_ERROR,
+        );
     });
 
     it("setMessage should throw error when passed non string/Uint8Array message", function () {
@@ -46,13 +45,9 @@ describe("TopicMessageSubmitTransaction", function () {
         const topicMessageSubmitTransaction =
             new TopicMessageSubmitTransaction();
 
-        try {
-            topicMessageSubmitTransaction.setMessage(message);
-        } catch (error) {
-            expect(error.message).to.eql(
-                util.REQUIRE_STRING_OR_UINT8ARRAY_ERROR,
-            );
-        }
+        expect(() =>
+            topicMessageSubmitTransaction.setMessage(message),
+        ).to.throw(util.REQUIRE_STRING_OR_UINT8ARRAY_ERROR);
     });
 
     it("setMessage should not throw error when passed valid string message", function () {
@@ -350,6 +345,134 @@ describe("TopicMessageSubmitTransaction", function () {
             );
             expect(utf8.decode(deserializedSubmit.message)).to.equal(message);
         });
+
+        describe("multi-chunk messages", function () {
+            const nodeAccountIds = [new AccountId(3), new AccountId(4)];
+
+            // 2,500 bytes is 3 chunks at the default chunk size of 1,024.
+            // The bytes differ from chunk to chunk, so chunks put back
+            // together in the wrong order don't match either.
+            const largeMessage = Uint8Array.from(
+                { length: 2500 },
+                (_, i) => i % 251,
+            );
+
+            /**
+             * @param {TopicMessageSubmitTransaction} transaction
+             * @returns {TopicMessageSubmitTransaction}
+             */
+            function roundTrip(transaction) {
+                return /** @type {TopicMessageSubmitTransaction} */ (
+                    Transaction.fromBytes(transaction.toBytes())
+                );
+            }
+
+            /**
+             * Compares bytes only: a message decoded from one chunk is a
+             * `Buffer` in Node, which never deep-equals a `Uint8Array`.
+             *
+             * @param {?Uint8Array} actual
+             * @param {Uint8Array} expected
+             */
+            function expectBytes(actual, expected) {
+                expect(actual).to.not.be.null;
+                expect(Uint8Array.from(actual)).to.deep.equal(expected);
+            }
+
+            it("should keep every chunk of the message", function () {
+                const transaction = new TopicMessageSubmitTransaction()
+                    .setTopicId(topicId)
+                    .setMessage(largeMessage)
+                    .setNodeAccountIds(nodeAccountIds)
+                    .setTransactionId(transactionId)
+                    .freeze();
+
+                const decoded = roundTrip(transaction);
+
+                expectBytes(decoded.getMessage(), largeMessage);
+                expect(decoded.getRequiredChunks()).to.equal(3);
+                expect(decoded.getChunkSize()).to.equal(1024);
+            });
+
+            it("should keep a custom chunk size", function () {
+                const transaction = new TopicMessageSubmitTransaction()
+                    .setTopicId(topicId)
+                    .setChunkSize(500)
+                    .setMessage(largeMessage)
+                    .setNodeAccountIds(nodeAccountIds)
+                    .setTransactionId(transactionId)
+                    .freeze();
+
+                const decoded = roundTrip(transaction);
+
+                expectBytes(decoded.getMessage(), largeMessage);
+                expect(decoded.getRequiredChunks()).to.equal(5);
+                expect(decoded.getChunkSize()).to.equal(500);
+            });
+
+            it("should build the same chunks when frozen again", function () {
+                const transaction = new TopicMessageSubmitTransaction()
+                    .setTopicId(topicId)
+                    .setMessage(largeMessage)
+                    .setNodeAccountIds(nodeAccountIds)
+                    .setTransactionId(transactionId)
+                    .freeze();
+
+                const decoded = roundTrip(transaction).freeze();
+
+                expect(decoded.toBytes()).to.deep.equal(transaction.toBytes());
+            });
+
+            it("should build the same chunks when frozen again with more than 20 chunks", function () {
+                const transaction = new TopicMessageSubmitTransaction()
+                    .setTopicId(topicId)
+                    .setChunkSize(100)
+                    .setMaxChunks(30)
+                    .setMessage(largeMessage)
+                    .setNodeAccountIds([nodeId])
+                    .setTransactionId(transactionId)
+                    .freeze();
+
+                expect(transaction.getRequiredChunks()).to.equal(25);
+
+                const decoded = roundTrip(transaction);
+
+                expect(decoded.getMaxChunks()).to.equal(25);
+                expect(decoded.freeze().toBytes()).to.deep.equal(
+                    transaction.toBytes(),
+                );
+            });
+
+            it("should keep the default chunk size for a single chunk", function () {
+                const transaction = new TopicMessageSubmitTransaction()
+                    .setTopicId(topicId)
+                    .setMessage(message)
+                    .setNodeAccountIds(nodeAccountIds)
+                    .setTransactionId(transactionId)
+                    .freeze();
+
+                const decoded = roundTrip(transaction);
+
+                expect(utf8.decode(decoded.getMessage())).to.equal(message);
+                expect(decoded.getRequiredChunks()).to.equal(1);
+                expect(decoded.getChunkSize()).to.equal(1024);
+                expect(decoded.getMaxChunks()).to.equal(20);
+            });
+
+            it("should keep the whole message of a transaction that was not frozen", function () {
+                const transaction = new TopicMessageSubmitTransaction()
+                    .setTopicId(topicId)
+                    .setMessage(largeMessage)
+                    .setNodeAccountIds(nodeAccountIds)
+                    .setTransactionId(transactionId);
+
+                const decoded = roundTrip(transaction);
+
+                expectBytes(decoded.getMessage(), largeMessage);
+                expect(decoded.getRequiredChunks()).to.equal(3);
+                expect(decoded.getChunkSize()).to.equal(1024);
+            });
+        });
     });
 
     describe("getters and setters", function () {
@@ -436,6 +559,19 @@ describe("TopicMessageSubmitTransaction", function () {
 
                 // Default is set from CHUNK_SIZE constant
                 expect(transaction.getChunkSize()).to.equal(1024);
+            });
+
+            it("should throw on setting chunkSize once frozen", function () {
+                const transaction = new TopicMessageSubmitTransaction()
+                    .setNodeAccountIds([nodeId])
+                    .setTransactionId(transactionId)
+                    .setTopicId(topicId)
+                    .setMessage(message)
+                    .freeze();
+
+                expect(() => transaction.setChunkSize(5)).to.throw(
+                    "transaction is immutable",
+                );
             });
         });
 
@@ -629,6 +765,156 @@ describe("TopicMessageSubmitTransaction", function () {
                     expect(size).to.be.greaterThan(0);
                 });
             });
+        });
+    });
+
+    describe("fields", function () {
+        const VALID_START = new Timestamp(1596210382, 0);
+
+        let nodeId;
+
+        beforeEach(function () {
+            nodeId = new AccountId(0, 0, 3);
+        });
+
+        /**
+         * @param {TopicMessageSubmitTransaction} transaction
+         * @returns {TopicMessageSubmitTransaction}
+         */
+        function freezeWithIds(transaction) {
+            return transaction
+                .setNodeAccountIds([nodeId])
+                .setTransactionId(
+                    TransactionId.withValidStart(
+                        new AccountId(0, 0, 1001),
+                        VALID_START,
+                    ),
+                )
+                .freeze();
+        }
+
+        describe("schedule", function () {
+            it("should return a ScheduleCreateTransaction for a message that fits in one chunk", function () {
+                const scheduled = new TopicMessageSubmitTransaction()
+                    .setTopicId(new TopicId(0, 0, 7007))
+                    .setMessage("hello")
+                    .schedule();
+
+                expect(scheduled).to.be.instanceOf(ScheduleCreateTransaction);
+            });
+
+            it("should throw for a message longer than one chunk", function () {
+                expect(() =>
+                    new TopicMessageSubmitTransaction()
+                        .setTopicId(new TopicId(0, 0, 7007))
+                        .setMessage(new Uint8Array(25))
+                        .setChunkSize(10)
+                        .schedule(),
+                ).to.throw(
+                    "cannot schedule `TopicMessageSubmitTransaction` with message over 10 bytes",
+                );
+            });
+
+            it("should throw once frozen", function () {
+                const transaction = freezeWithIds(
+                    new TopicMessageSubmitTransaction().setMessage("hello"),
+                );
+
+                expect(() => transaction.schedule()).to.throw(
+                    "transaction is immutable",
+                );
+            });
+        });
+
+        describe("_execute", function () {
+            it("should call consensus.submitMessage() with the request", async function () {
+                const request = {};
+                const response = {};
+                const calls = [];
+                const channel = {
+                    consensus: {
+                        submitMessage: (arg) => {
+                            calls.push(arg);
+                            return Promise.resolve(response);
+                        },
+                    },
+                };
+
+                expect(
+                    await new TopicMessageSubmitTransaction()._execute(
+                        channel,
+                        request,
+                    ),
+                ).to.equal(response);
+                expect(calls).to.deep.equal([request]);
+                expect(calls[0]).to.equal(request);
+            });
+        });
+
+        describe("_getTransactionDataCase", function () {
+            it("should return consensusSubmitMessage", function () {
+                expect(
+                    new TopicMessageSubmitTransaction()._getTransactionDataCase(),
+                ).to.equal("consensusSubmitMessage");
+            });
+        });
+
+        describe("_getLogId", function () {
+            it("should include the class name and valid start", function () {
+                const transaction = freezeWithIds(
+                    new TopicMessageSubmitTransaction().setMessage("hello"),
+                );
+
+                expect(transaction._getLogId()).to.equal(
+                    `TopicMessageSubmitTransaction:${VALID_START.toString()}`,
+                );
+            });
+        });
+    });
+
+    it("freeze() carries the chunk valid start nanoseconds into the seconds", function () {
+        const transaction = new TopicMessageSubmitTransaction()
+            .setTopicId(topicId)
+            .setMessage(new Uint8Array(15))
+            .setChunkSize(10)
+            .setNodeAccountIds([nodeId])
+            .setTransactionId(
+                TransactionId.withValidStart(
+                    new AccountId(0, 0, 1001),
+                    new Timestamp(1596210382, 999999999),
+                ),
+            )
+            .freeze();
+
+        expect(
+            transaction._transactionIds.list.map((id) =>
+                id.validStart.toString(),
+            ),
+        ).to.deep.equal(["1596210382.999999999", "1596210383.000000000"]);
+    });
+
+    describe("_validateChecksums", function () {
+        const TransactionType = TopicMessageSubmitTransaction;
+        const field = "_topicId";
+
+        it("passes the client to the ID validator", function () {
+            const client = {};
+            const clients = [];
+            const transaction = new TransactionType();
+            transaction[field] = {
+                validateChecksum: (value) => clients.push(value),
+            };
+
+            transaction._validateChecksums(client);
+
+            expect(clients).to.have.lengthOf(1);
+            expect(clients[0]).to.equal(client);
+        });
+
+        it("skips an unset ID", function () {
+            expect(() =>
+                new TransactionType()._validateChecksums({}),
+            ).to.not.throw();
         });
     });
 });

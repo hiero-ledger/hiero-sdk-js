@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import CACHE from "../Cache.js";
 import ContractId from "./ContractId.js";
 
 /**
@@ -36,7 +35,10 @@ export default class DelegateContractId extends ContractId {
      * @returns {DelegateContractId}
      */
     static fromString(text) {
-        return new DelegateContractId(ContractId.fromString(text));
+        const contractId = ContractId.fromString(text);
+        const id = DelegateContractId._fromContractId(contractId);
+        id._checksum = contractId._checksum ?? null;
+        return id;
     }
 
     /**
@@ -45,7 +47,7 @@ export default class DelegateContractId extends ContractId {
      * @returns {DelegateContractId}
      */
     static _fromProtobuf(id) {
-        return new DelegateContractId(ContractId._fromProtobuf(id));
+        return DelegateContractId._fromContractId(ContractId._fromProtobuf(id));
     }
 
     /**
@@ -53,14 +55,30 @@ export default class DelegateContractId extends ContractId {
      * @returns {DelegateContractId}
      */
     static fromBytes(bytes) {
-        return new DelegateContractId(ContractId.fromBytes(bytes));
+        return DelegateContractId._fromContractId(ContractId.fromBytes(bytes));
+    }
+
+    /**
+     * Copies shard, realm, num and the EVM address of a `ContractId`.
+     *
+     * @internal
+     * @param {ContractId} id
+     * @returns {DelegateContractId}
+     */
+    static _fromContractId(id) {
+        return new DelegateContractId(
+            id,
+            undefined,
+            undefined,
+            id.evmAddress != null ? new Uint8Array(id.evmAddress) : undefined,
+        );
     }
 
     /**
      * @returns {DelegateContractId}
      */
     clone() {
-        const id = new DelegateContractId(this);
+        const id = DelegateContractId._fromContractId(this);
         id._checksum = this._checksum;
         return id;
     }
@@ -82,5 +100,3 @@ export default class DelegateContractId extends ContractId {
         return DelegateContractId._fromProtobuf(key);
     }
 }
-
-CACHE.setDelegateContractId((key) => DelegateContractId.__fromProtobufKey(key));

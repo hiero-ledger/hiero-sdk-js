@@ -3,6 +3,7 @@
 import * as HieroProto from "@hiero-ledger/proto";
 import TokenId from "../token/TokenId.js";
 import Long from "long";
+import { parseEntityNum } from "../EntityIdHelper.js";
 
 /**
  * The ID for a crypto-currency token on Hedera.
@@ -27,8 +28,22 @@ export default class NftId {
      * @returns {NftId}
      */
     static fromString(text) {
-        const strings =
-            text.split("/").length > 1 ? text.split("/") : text.split("@");
+        const hasSlash = text.includes("/");
+        const hasAt = text.includes("@");
+
+        if (!hasSlash && !hasAt) {
+            throw new Error(
+                "invalid format for NftId: use [token]/[serial] or [token]@[serial]",
+            );
+        }
+
+        const strings = hasSlash ? text.split("/") : text.split("@");
+
+        if (strings.length !== 2) {
+            throw new Error(
+                "invalid format for NftId: use [token]/[serial] or [token]@[serial]",
+            );
+        }
 
         for (const string of strings) {
             if (string === "") {
@@ -38,8 +53,14 @@ export default class NftId {
             }
         }
 
+        if (!/^\d+$/.test(strings[1])) {
+            throw new Error(
+                "invalid format for NftId: use [token]/[serial] or [token]@[serial]",
+            );
+        }
+
         const token = TokenId.fromString(strings[0]);
-        const serial = Long.fromString(strings[1]);
+        const serial = parseEntityNum(strings[1], text);
 
         return new NftId(token, serial);
     }
@@ -50,10 +71,12 @@ export default class NftId {
      * @returns {NftId}
      */
     static _fromProtobuf(id) {
+        if (id.token_ID == null) {
+            throw new Error("token_ID is required");
+        }
+
         return new NftId(
-            TokenId._fromProtobuf(
-                /** @type {HieroProto.proto.ITokenID} */ (id.token_ID),
-            ),
+            TokenId._fromProtobuf(id.token_ID),
             id.serialNumber != null ? id.serialNumber : Long.ZERO,
         );
     }
@@ -77,6 +100,19 @@ export default class NftId {
                 this.serial !== undefined ? this.serial : 0,
             ),
         };
+    }
+
+    /**
+     * Returns `true` when both NFT IDs have the same token ID and serial
+     * number. The checksum of the token ID is ignored.
+     *
+     * @param {NftId} other
+     * @returns {boolean}
+     */
+    equals(other) {
+        return (
+            this.tokenId.equals(other.tokenId) && this.serial.eq(other.serial)
+        );
     }
 
     /**

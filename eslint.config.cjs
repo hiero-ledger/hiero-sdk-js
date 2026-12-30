@@ -6,7 +6,6 @@ const { fixupConfigRules, fixupPluginRules } = require("@eslint/compat");
 
 const tsParser = require("@typescript-eslint/parser");
 const typescriptEslint = require("@typescript-eslint/eslint-plugin");
-const deprecation = require("eslint-plugin-deprecation");
 // eslint-plugin-n v18+ is ESM-only and no longer resolvable through
 // FlatCompat's "plugin:n/recommended" string, so consume its flat config directly.
 const nodePluginModule = require("eslint-plugin-n");
@@ -29,7 +28,6 @@ module.exports = defineConfig([
             "examples/demo-umd/**",
             "examples/frontend-examples/**",
             "examples/react-native-example/**",
-            "examples/react-native-example-legacy/**",
             "examples/simple_rest_signature_provider/**",
             "examples/custom-grpc-web-proxies-network/**",
         ],
@@ -71,7 +69,6 @@ module.exports = defineConfig([
 
         plugins: {
             "@typescript-eslint": fixupPluginRules(typescriptEslint),
-            deprecation: fixupPluginRules(deprecation),
         },
 
         settings: {
@@ -116,7 +113,7 @@ module.exports = defineConfig([
                 },
             ],
 
-            "deprecation/deprecation": "warn",
+            "@typescript-eslint/no-deprecated": "warn",
         },
     },
     {

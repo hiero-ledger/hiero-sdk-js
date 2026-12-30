@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 
 export const DEFAULT_CONSENSUS_NODE_VERSION = "v0.73.0";
 export const DEFAULT_MIRROR_NODE_VERSION = "v0.153.0";
+// Block node charts 0.41.0 and newer need consensus node 0.77.0 or newer, so
+// solo-setup pins this chart for consensus node versions below 0.77.0.
+export const DEFAULT_BLOCK_NODE_RELEASE_TAG = "v0.40.1";
 export const DEFAULT_NUM_NODES = 1;
 export const DEFAULT_HBAR_AMOUNT = 10000000;
 
@@ -21,6 +24,7 @@ const __filename = fileURLToPath(import.meta.url);
 export const SCRIPT_DIR = path.dirname(__filename);
 export const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
 export const ENV_FILE = path.join(PROJECT_ROOT, ".env");
+export const CLIENT_CONFIG_FILE = path.join(PROJECT_ROOT, "solo-client.json");
 export const SOLO_DIR = path.join(os.homedir(), ".solo");
 export const SOLO_LOCAL_CONFIG_PATH = path.join(SOLO_DIR, "local-config.yaml");
 
@@ -250,10 +254,10 @@ export async function setupPortForwarding({
             "svc/haproxy-node1-svc",
             "-n",
             namespace,
-            "50211:50211",
+            "35211:50211",
         ]),
     );
-    logger.info("  - Node 1 (consensus): localhost:50211");
+    logger.info("  - Node 1 (consensus): localhost:35211");
 
     if (numNodes >= 2) {
         spawnBackgroundCommand(
@@ -263,23 +267,25 @@ export async function setupPortForwarding({
                 "svc/haproxy-node2-svc",
                 "-n",
                 namespace,
-                "51211:50211",
+                "36211:50211",
             ]),
         );
-        logger.info("  - Node 2 (consensus): localhost:51211");
+        logger.info("  - Node 2 (consensus): localhost:36211");
     }
 
     spawnBackgroundCommand(
         "kubectl",
         withContext([
             "port-forward",
-            "svc/mirror-1-rest",
+            `svc/mirror-ingress-controller-${namespace}`,
             "-n",
             namespace,
-            "5551:80",
+            "38081:80",
         ]),
     );
-    logger.info("  - Mirror REST API: localhost:5551");
+    logger.info(
+        "  - Mirror node ingress (gRPC, REST, Java REST, web3): localhost:38081",
+    );
 
     spawnBackgroundCommand(
         "kubectl",
@@ -312,42 +318,6 @@ export async function setupPortForwarding({
         );
         logger.info("  - gRPC Web Proxy (node2): localhost:8081");
     }
-
-    spawnBackgroundCommand(
-        "kubectl",
-        withContext([
-            "port-forward",
-            "svc/mirror-1-web3",
-            "-n",
-            namespace,
-            "8545:80",
-        ]),
-    );
-    logger.info("  - Mirror Web3: localhost:8545");
-
-    spawnBackgroundCommand(
-        "kubectl",
-        withContext([
-            "port-forward",
-            "svc/mirror-1-restjava",
-            "-n",
-            namespace,
-            "8084:80",
-        ]),
-    );
-    logger.info("  - Mirror REST Java: localhost:8084");
-
-    spawnBackgroundCommand(
-        "kubectl",
-        withContext([
-            "port-forward",
-            "svc/mirror-1-grpc",
-            "-n",
-            namespace,
-            "5600:5600",
-        ]),
-    );
-    logger.info("  - Mirror gRPC: localhost:5600");
 
     await sleep(3000);
     logger.success("Port forwarding established");
@@ -617,6 +587,10 @@ export async function generateEnvFile({
     envFilePath = ENV_FILE,
     operatorId,
     operatorKey,
+    numNodes = 1,
+    shard = 0,
+    realm = 0,
+    clientConfigFilePath = CLIENT_CONFIG_FILE,
     logger = log,
 }) {
     logger.info("Generating .env file...");
@@ -626,16 +600,37 @@ export async function generateEnvFile({
         await fs.copyFile(envFilePath, `${envFilePath}.backup`);
     }
 
-    const genesisOperatorId = "0.0.2";
+    const genesisOperatorId = `${shard}.${realm}.2`;
     const genesisOperatorKey =
         "302e020100300506032b65700422042091132178e72057a1d7528025956fe39b0b847f200ab59b2fdd367017f3087137";
+
+    // `local-node` names its nodes 0.0.3 and 0.0.4. Any other shard and realm
+    // gets a client config file instead, and the client takes its shard and
+    // realm from the node account IDs in it.
+    let networkConfiguration = "HEDERA_NETWORK=local-node\nCONFIG_FILE=";
+    if (shard !== 0 || realm !== 0) {
+        const network = { "127.0.0.1:35211": `${shard}.${realm}.3` };
+        if (numNodes >= 2) {
+            network["127.0.0.1:36211"] = `${shard}.${realm}.4`;
+        }
+        await fs.writeFile(
+            clientConfigFilePath,
+            `${JSON.stringify(
+                { network, mirrorNetwork: ["127.0.0.1:38081"] },
+                null,
+                4,
+            )}\n`,
+            "utf8",
+        );
+        logger.success(`Client config file created at ${clientConfigFilePath}`);
+        networkConfiguration = `HEDERA_NETWORK=\nCONFIG_FILE=${clientConfigFilePath}`;
+    }
 
     const content = `# Hiero SDK JS - Local Development Environment Configuration
 # Generated on ${new Date().toString()}
 
 # Network Configuration
-HEDERA_NETWORK=local-node
-CONFIG_FILE=
+${networkConfiguration}
 
 # Standard Test Account (ECDSA) - Use this for most integration tests
 OPERATOR_ID=${operatorId}
@@ -646,17 +641,22 @@ GENESIS_OPERATOR_ID=${genesisOperatorId}
 GENESIS_OPERATOR_KEY=${genesisOperatorKey}
 
 # Node Endpoints
-NODE1_ENDPOINT=127.0.0.1:50211
-NODE2_ENDPOINT=127.0.0.1:51211
+NODE1_ENDPOINT=127.0.0.1:35211
+NODE2_ENDPOINT=127.0.0.1:36211
 
-# Mirror Node Endpoints
-MIRROR_REST_ENDPOINT=http://localhost:5551
-MIRROR_WEB3_ENDPOINT=http://localhost:8545
-MIRROR_GRPC_ENDPOINT=localhost:5600
+# Mirror Node Endpoint: the ingress serves gRPC, REST, Java REST and web3
+MIRROR_NODE_ENDPOINT=127.0.0.1:38081
 `;
 
     await fs.writeFile(envFilePath, content, "utf8");
     logger.success(`.env file created at ${envFilePath}`);
+}
+
+export function validateEntityNumber(name, value) {
+    if (value == null || !/^\d+$/u.test(value)) {
+        throw new Error(`${name} must be a non-negative integer`);
+    }
+    return Number.parseInt(value, 10);
 }
 
 export function validateNumNodes(value) {

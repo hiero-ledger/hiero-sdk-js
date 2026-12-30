@@ -3,9 +3,8 @@
 import * as EntityIdHelper from "../EntityIdHelper.js";
 import Key from "../Key.js";
 import * as HieroProto from "@hiero-ledger/proto";
-import CACHE from "../Cache.js";
 import * as hex from "../encoding/hex.js";
-import { arrayEqual } from "../array.js";
+import { arrayEqual } from "../util.js";
 import Long from "long";
 import EvmAddress from "../EvmAddress.js";
 import {
@@ -77,20 +76,27 @@ export default class ContractId extends Key {
     static fromString(text) {
         const result = EntityIdHelper.fromStringSplitter(text);
 
-        if (Number.isNaN(result.shard) || Number.isNaN(result.realm)) {
-            throw new Error("invalid format for entity ID");
-        }
-
         const shard =
-            result.shard != null ? Long.fromString(result.shard) : Long.ZERO;
+            result.shard != null
+                ? EntityIdHelper.parseEntityNum(result.shard, text)
+                : Long.ZERO;
         const realm =
-            result.realm != null ? Long.fromString(result.realm) : Long.ZERO;
+            result.realm != null
+                ? EntityIdHelper.parseEntityNum(result.realm, text)
+                : Long.ZERO;
         const [num, evmAddress] =
             result.numOrHex.length < 40
-                ? [Long.fromString(result.numOrHex), undefined]
+                ? [
+                      EntityIdHelper.parseEntityNum(result.numOrHex, text),
+                      undefined,
+                  ]
                 : [Long.ZERO, hex.decode(result.numOrHex)];
 
-        return new ContractId(shard, realm, num, evmAddress);
+        const contractId = new ContractId(shard, realm, num, evmAddress);
+        if (evmAddress == null) {
+            contractId._checksum = result.checksum ?? null;
+        }
+        return contractId;
     }
 
     /**
@@ -103,6 +109,11 @@ export default class ContractId extends Key {
             id.shardNum != null ? id.shardNum : 0,
             id.realmNum != null ? id.realmNum : 0,
             id.contractNum != null ? id.contractNum : 0,
+            // Copy the address: decoded bytes can be a view into the
+            // buffer they were decoded from.
+            id.evmAddress != null && id.evmAddress.length > 0
+                ? Uint8Array.from(id.evmAddress)
+                : undefined,
         );
 
         return contractId;
@@ -123,7 +134,7 @@ export default class ContractId extends Key {
      * @returns {Promise<ContractId>}
      */
     async populateAccountNum(client) {
-        const http = client._mirrorNodeHttpClient({ family: "rest" });
+        const http = client._mirrorNodeHttpClient();
         const path = `/contracts/${this.toEvmAddress()}`;
 
         const url = `${http.baseUrl}${path}`;
@@ -244,7 +255,8 @@ export default class ContractId extends Key {
     clone() {
         const id = new ContractId(this);
         id._checksum = this._checksum;
-        id.evmAddress = this.evmAddress;
+        id.evmAddress =
+            this.evmAddress != null ? new Uint8Array(this.evmAddress) : null;
         return id;
     }
 
@@ -294,5 +306,3 @@ export default class ContractId extends Key {
         return ContractId._fromProtobuf(key);
     }
 }
-
-CACHE.setContractId((key) => ContractId.__fromProtobufKey(key));

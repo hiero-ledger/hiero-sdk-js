@@ -5,6 +5,7 @@ import {
     FileId,
     TransactionId,
     AccountId,
+    Transaction,
 } from "../../src/index.js";
 import * as HieroProto from "@hiero-ledger/proto";
 import Long from "long";
@@ -224,5 +225,295 @@ describe("FreezeTransaction", function () {
                 fileId.toString(),
             );
         });
+    });
+
+    it("should convert from and to bytes", function () {
+        const transactionId = TransactionId.withValidStart(
+            AccountId.fromString("0.0.1001"),
+            new Timestamp(1596210382, 0),
+        );
+        const startTimestamp = new Timestamp(1700000000, 0);
+        const fileHash = Uint8Array.of(1, 2, 3);
+
+        // setStartTime() and setEndTime() are deprecated and not sent to the
+        // network, so they can't survive a round trip.
+        const tx = new FreezeTransaction()
+            .setNodeAccountIds([AccountId.fromString("0.0.3")])
+            .setTransactionId(transactionId)
+            .setStartTimestamp(startTimestamp)
+            .setFileId(FileId.fromString("0.0.150"))
+            .setFileHash(fileHash)
+            .setFreezeType(FreezeType.PrepareUpgrade)
+            .freeze();
+
+        const tx2 = Transaction.fromBytes(tx.toBytes());
+
+        expect(tx2).to.be.instanceOf(FreezeTransaction);
+        expect(tx2.transactionId.toString()).to.equal(transactionId.toString());
+        expect(tx2.startTimestamp.toString()).to.equal(
+            startTimestamp.toString(),
+        );
+        expect(tx2.fileId.toString()).to.equal("0.0.150");
+        expect(tx2.fileHash).to.deep.equal(fileHash);
+        expect(tx2.freezeType).to.equal(FreezeType.PrepareUpgrade);
+    });
+
+    describe("fields", function () {
+        const VALID_START = new Timestamp(1596210382, 0);
+        const START_TIMESTAMP = new Timestamp(1596300000, 0);
+
+        let fileId, fileHash, transactionId, nodeId;
+
+        beforeEach(function () {
+            fileId = new FileId(0, 0, 150);
+            fileHash = hex.decode("1a2b3c4d5e6f");
+            transactionId = TransactionId.withValidStart(
+                new AccountId(0, 0, 1001),
+                VALID_START,
+            );
+            nodeId = new AccountId(0, 0, 3);
+        });
+
+        /**
+         * @param {FreezeTransaction} transaction
+         * @returns {FreezeTransaction}
+         */
+        function freezeWithIds(transaction) {
+            return transaction
+                .setNodeAccountIds([nodeId])
+                .setTransactionId(transactionId)
+                .freeze();
+        }
+
+        /**
+         * @returns {FreezeTransaction}
+         */
+        function withAllFields() {
+            return new FreezeTransaction()
+                .setStartTimestamp(START_TIMESTAMP)
+                .setFileId(fileId)
+                .setFileHash(fileHash)
+                .setFreezeType(FreezeType.FreezeUpgrade);
+        }
+
+        describe("constructor", function () {
+            it("should default every field to null", function () {
+                const transaction = new FreezeTransaction();
+
+                expect(transaction.startTimestamp).to.be.null;
+                expect(transaction.fileId).to.be.null;
+                expect(transaction.fileHash).to.be.null;
+                expect(transaction.freezeType).to.be.null;
+            });
+
+            it("should set the fields given in props", function () {
+                const transaction = new FreezeTransaction({
+                    startTimestamp: START_TIMESTAMP,
+                    fileId,
+                    fileHash,
+                    freezeType: FreezeType.FreezeUpgrade,
+                });
+
+                expect(transaction.startTimestamp).to.equal(START_TIMESTAMP);
+                expect(transaction.fileId).to.equal(fileId);
+                expect(transaction.fileHash).to.equal(fileHash);
+                expect(transaction.freezeType).to.equal(
+                    FreezeType.FreezeUpgrade,
+                );
+            });
+
+            it("should decode a hex fileHash in props", function () {
+                const transaction = new FreezeTransaction({
+                    fileHash: "1a2b3c4d5e6f",
+                });
+
+                expect(transaction.fileHash).to.deep.equal(fileHash);
+            });
+        });
+
+        describe("setters", function () {
+            it("should be chainable", function () {
+                const transaction = new FreezeTransaction();
+
+                expect(transaction.setStartTimestamp(START_TIMESTAMP)).to.equal(
+                    transaction,
+                );
+                expect(transaction.setFileId(fileId)).to.equal(transaction);
+                expect(transaction.setFileHash(fileHash)).to.equal(transaction);
+                expect(
+                    transaction.setFreezeType(FreezeType.FreezeOnly),
+                ).to.equal(transaction);
+            });
+
+            it("setFileHash() should decode a hex string", function () {
+                const transaction = new FreezeTransaction().setFileHash(
+                    "1a2b3c4d5e6f",
+                );
+
+                expect(transaction.fileHash).to.deep.equal(fileHash);
+            });
+
+            it("should throw once frozen", function () {
+                const transaction = freezeWithIds(new FreezeTransaction());
+
+                expect(() =>
+                    transaction.setStartTimestamp(START_TIMESTAMP),
+                ).to.throw("transaction is immutable");
+                expect(() => transaction.setFileId(fileId)).to.throw(
+                    "transaction is immutable",
+                );
+                expect(() => transaction.setFileHash(fileHash)).to.throw(
+                    "transaction is immutable",
+                );
+                expect(() =>
+                    transaction.setFreezeType(FreezeType.FreezeOnly),
+                ).to.throw("transaction is immutable");
+            });
+        });
+
+        describe("_makeTransactionData", function () {
+            it("should encode every field", function () {
+                expect(withAllFields()._makeTransactionData()).to.deep.equal({
+                    startTime: START_TIMESTAMP._toProtobuf(),
+                    updateFile: fileId._toProtobuf(),
+                    fileHash,
+                    freezeType: FreezeType.FreezeUpgrade.valueOf(),
+                });
+            });
+
+            it("should encode unset fields as null", function () {
+                expect(
+                    new FreezeTransaction()._makeTransactionData(),
+                ).to.deep.equal({
+                    startTime: null,
+                    updateFile: null,
+                    fileHash: null,
+                    freezeType: null,
+                });
+            });
+        });
+
+        describe("_execute", function () {
+            it("should call freeze.freeze() with the request", async function () {
+                const request = {};
+                const response = {};
+                const calls = [];
+                const channel = {
+                    freeze: {
+                        freeze: (arg) => {
+                            calls.push(arg);
+                            return Promise.resolve(response);
+                        },
+                    },
+                };
+
+                expect(
+                    await new FreezeTransaction()._execute(channel, request),
+                ).to.equal(response);
+                expect(calls).to.deep.equal([request]);
+                expect(calls[0]).to.equal(request);
+            });
+        });
+
+        describe("_getTransactionDataCase", function () {
+            it("should return freeze", function () {
+                expect(
+                    new FreezeTransaction()._getTransactionDataCase(),
+                ).to.equal("freeze");
+            });
+        });
+
+        describe("_getLogId", function () {
+            it("should include the class name and valid start", function () {
+                const transaction = freezeWithIds(new FreezeTransaction());
+
+                expect(transaction._getLogId()).to.equal(
+                    `FreezeTransaction:${VALID_START.toString()}`,
+                );
+            });
+        });
+    });
+
+    describe("_validateChecksums", function () {
+        const TransactionType = FreezeTransaction;
+        const field = "_fileId";
+
+        it("passes the client to the ID validator", function () {
+            const client = {};
+            const clients = [];
+            const transaction = new TransactionType();
+            transaction[field] = {
+                validateChecksum: (value) => clients.push(value),
+            };
+
+            transaction._validateChecksums(client);
+
+            expect(clients).to.have.lengthOf(1);
+            expect(clients[0]).to.equal(client);
+        });
+
+        it("skips an unset ID", function () {
+            expect(() =>
+                new TransactionType()._validateChecksums({}),
+            ).to.not.throw();
+        });
+    });
+});
+
+describe("deprecated", function () {
+    let warn;
+
+    beforeEach(function () {
+        warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    afterEach(function () {
+        vi.restoreAllMocks();
+    });
+
+    it("startTime always returns null", function () {
+        const transaction = new FreezeTransaction().setStartTime(10, 30);
+
+        expect(transaction.startTime).to.equal(null);
+    });
+
+    it("setStartTime accepts an hh:mm string and returns the transaction", function () {
+        const transaction = new FreezeTransaction();
+
+        expect(transaction.setStartTime("10:30")).to.equal(transaction);
+        expect(transaction._startTime).to.deep.equal({ hour: 10, minute: 30 });
+    });
+
+    it("setEndTime accepts hour and minute numbers, and endTime returns them", function () {
+        const transaction = new FreezeTransaction();
+
+        expect(transaction.setEndTime(11, 45)).to.equal(transaction);
+        expect(transaction.endTime).to.deep.equal({ hour: 11, minute: 45 });
+        expect(warn).toHaveBeenCalledTimes(2);
+    });
+
+    it("setEndTime accepts an hh:mm string", function () {
+        const transaction = new FreezeTransaction().setEndTime("11:45");
+
+        expect(transaction.endTime).to.deep.equal({ hour: 11, minute: 45 });
+    });
+
+    it("the endTime constructor prop sets endTime", function () {
+        const transaction = new FreezeTransaction({
+            endTime: { hour: 1, minute: 2 },
+        });
+
+        expect(transaction.endTime).to.deep.equal({ hour: 1, minute: 2 });
+        expect(warn).toHaveBeenCalledWith(
+            "`FreezeTransaction.endTime` is deprecated: the network ignores this field and there is no replacement",
+        );
+    });
+
+    it("updateFileId returns fileId", function () {
+        const fileId = new FileId(150);
+        const transaction = new FreezeTransaction().setUpdateFileId(fileId);
+
+        expect(transaction.updateFileId).to.equal(fileId);
+        expect(transaction.fileId).to.equal(fileId);
     });
 });

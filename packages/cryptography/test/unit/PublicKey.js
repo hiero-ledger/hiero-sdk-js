@@ -1,6 +1,7 @@
 import PrivateKey from "../../src/PrivateKey.js";
 import PublicKey from "../../src/PublicKey.js";
 import * as hex from "../../src/encoding/hex.js";
+import BadKeyError from "../../src/BadKeyError.js";
 
 const RAW_KEY =
     "033a514176466fa815ed481ffad09110a2d344f6c9b78c1d14afc351c3a51be33d";
@@ -97,5 +98,124 @@ describe("PublicKey", function () {
         const signature = key.sign(message);
 
         expect(publicKey.verify(message, signature)).to.be.true;
+    });
+
+    describe("fromBytesED25519() and fromStringED25519()", function () {
+        it("reads an Ed25519 public key from raw bytes", function () {
+            const key = PublicKey.fromBytesED25519(
+                hex.decode(ED25519_PUBLIC_RAW),
+            );
+
+            expect(key.toStringRaw()).to.equal(ED25519_PUBLIC_RAW);
+        });
+
+        it("reads an Ed25519 public key from a raw or DER string", function () {
+            expect(
+                PublicKey.fromStringED25519(ED25519_PUBLIC_RAW).toStringRaw(),
+            ).to.equal(ED25519_PUBLIC_RAW);
+            expect(
+                PublicKey.fromStringED25519(ED25519_PUBLIC_DER).toStringRaw(),
+            ).to.equal(ED25519_PUBLIC_RAW);
+        });
+
+        it("throws for an ECDSA key", function () {
+            expect(() =>
+                PublicKey.fromStringED25519(ECDSA_PUBLIC_RAW),
+            ).to.throw(BadKeyError);
+        });
+    });
+
+    describe("fromStringECDSA()", function () {
+        it("reads an ECDSA public key from a raw or DER string", function () {
+            expect(
+                PublicKey.fromStringECDSA(ECDSA_PUBLIC_RAW).toStringRaw(),
+            ).to.equal(ECDSA_PUBLIC_RAW);
+            expect(
+                PublicKey.fromStringECDSA(ECDSA_PUBLIC_DER).toStringRaw(),
+            ).to.equal(ECDSA_PUBLIC_RAW);
+        });
+
+        it("throws for an Ed25519 key", function () {
+            expect(() =>
+                PublicKey.fromStringECDSA(ED25519_PUBLIC_RAW),
+            ).to.throw(BadKeyError);
+        });
+    });
+
+    describe("_type", function () {
+        it("is ED25519 or secp256k1 depending on the key", function () {
+            expect(
+                PublicKey.fromStringED25519(ED25519_PUBLIC_RAW)._type,
+            ).to.equal("ED25519");
+            expect(PublicKey.fromStringECDSA(ECDSA_PUBLIC_RAW)._type).to.equal(
+                "secp256k1",
+            );
+        });
+    });
+
+    describe("toBytes()", function () {
+        it("returns the raw bytes for an Ed25519 key", function () {
+            const key = PublicKey.fromStringED25519(ED25519_PUBLIC_DER);
+
+            expect(hex.encode(key.toBytes())).to.equal(ED25519_PUBLIC_RAW);
+        });
+
+        it("returns the DER bytes for an ECDSA key", function () {
+            const key = PublicKey.fromStringECDSA(ECDSA_PUBLIC_RAW);
+
+            expect(hex.encode(key.toBytes())).to.equal(ECDSA_PUBLIC_DER);
+        });
+    });
+
+    describe("toBytesRawUncompressed()", function () {
+        it("returns the 64-byte x and y coordinates of an ECDSA key", function () {
+            const key = PublicKey.fromStringECDSA(ECDSA_PUBLIC_RAW);
+            const uncompressed = key.toBytesRawUncompressed();
+
+            expect(uncompressed).to.have.length(64);
+            // The compressed key is a prefix byte followed by x, so x must match.
+            expect(hex.encode(uncompressed.subarray(0, 32))).to.equal(
+                ECDSA_PUBLIC_RAW.slice(2),
+            );
+            // The prefix 03 means that y is odd.
+            expect(uncompressed[63] % 2).to.equal(1);
+        });
+
+        it("throws for an Ed25519 key", function () {
+            const key = PublicKey.fromStringED25519(ED25519_PUBLIC_RAW);
+
+            expect(() => key.toBytesRawUncompressed()).to.throw(
+                "Uncompressed coordinates are not supported for Ed25519 keys",
+            );
+        });
+    });
+
+    describe("fromBytes()", function () {
+        it("throws a BadKeyError for bytes that are neither key type", function () {
+            expect(() => PublicKey.fromBytes(new Uint8Array(5))).to.throw(
+                BadKeyError,
+                "public key cannot be decoded from bytes",
+            );
+        });
+    });
+
+    describe("toEthereumAddress()", function () {
+        it("throws for an Ed25519 key", function () {
+            const key = PublicKey.fromStringED25519(ED25519_PUBLIC_RAW);
+
+            expect(() => key.toEthereumAddress()).to.throw(
+                "unsupported operation on Ed25519PublicKey",
+            );
+        });
+    });
+
+    describe("equals()", function () {
+        it("returns true for two equal ECDSA keys", function () {
+            expect(
+                PublicKey.fromStringECDSA(ECDSA_PUBLIC_RAW).equals(
+                    PublicKey.fromStringECDSA(ECDSA_PUBLIC_DER),
+                ),
+            ).to.be.true;
+        });
     });
 });

@@ -41,15 +41,15 @@ The JS SDK package supports loading of configuration from an `.env` file or via 
 
 ## Optional: local network endpoints
 
-The integration tests and the examples connect to the endpoints of the network `HEDERA_NETWORK` names. To run them against a local network whose ports differ from the `local-node` defaults, such as a Solo deployment with its own port mappings, set these variables instead of editing source. Apart from `NODE_WEB_IP`, they are the names the TCK uses.
+The integration tests and the examples connect to the endpoints of the network `HEDERA_NETWORK` names. For `local-node`, those are Solo's local ports: the consensus node at `127.0.0.1:35211` and the mirror node ingress at `127.0.0.1:38081`, which serves mirror gRPC, REST, REST Java and web3. To run them against a local network on other ports, set these variables instead of editing source. Apart from `NODE_WEB_IP`, they are the names the TCK uses.
 
-| Name                 | Value                                                                                                                                       | Example                |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| NODE_IP              | Consensus node gRPC `host:port`. Set together with `NODE_ACCOUNT_ID`.                                                                       | 127.0.0.1:35211        |
-| NODE_WEB_IP          | Consensus node gRPC-Web proxy `host:port`. The browser integration tests use it in place of `NODE_IP`. Set together with `NODE_ACCOUNT_ID`. | 127.0.0.1:38090        |
-| NODE_ACCOUNT_ID      | Account ID of that consensus node                                                                                                           | 0.0.3                  |
-| MIRROR_NETWORK       | Mirror node gRPC `host:port`. Node.js only: browsers stream over gRPC-Web.                                                                  | 127.0.0.1:35600        |
-| MIRROR_NODE_REST_URL | Mirror node HTTP ingress. Every mirror REST call (REST, REST Java and web3) goes to this origin instead of the per-service local ports.     | http://127.0.0.1:38081 |
+| Name                 | Value                                                                                                                                                                                        | Example                |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| NODE_IP              | Consensus node gRPC `host:port`. Set together with `NODE_ACCOUNT_ID`.                                                                                                                        | 127.0.0.1:50211        |
+| NODE_WEB_IP          | Consensus node gRPC-Web proxy `host:port`. The browser integration tests use it in place of `NODE_IP`. Set together with `NODE_ACCOUNT_ID`.                                                  | 127.0.0.1:38090        |
+| NODE_ACCOUNT_ID      | Account ID of that consensus node                                                                                                                                                            | 0.0.3                  |
+| MIRROR_NETWORK       | Mirror node `host:port`, for gRPC and, unless `MIRROR_NODE_REST_URL` is set, REST. Node.js only: browsers stream over gRPC-Web.                                                              | 127.0.0.1:5600         |
+| MIRROR_NODE_REST_URL | Mirror node HTTP origin. Every mirror REST call (REST, REST Java and web3) goes there in place of the mirror network address, so it has to serve all three, as the mirror node ingress does. | http://127.0.0.1:38081 |
 
 Precedence, highest first:
 
@@ -59,7 +59,7 @@ Precedence, highest first:
 
 A malformed value stops the setup with an error that names the variable, for example `Invalid NODE_IP "127.0.0.1": failed to parse address: 127.0.0.1`.
 
-Only the test and example setup reads these variables (`test/integration/client/endpointOverrides.js` and `examples/client.js`); the SDK itself never does. Mirror REST calls reach the ingress through a transport installed with `Client.setMirrorNodeHttpConfig()`, which applications can use the same way.
+Only the test and example setup reads these variables (`test/integration/client/endpointOverrides.js` and `examples/client.js`); the SDK itself never does. `MIRROR_NODE_REST_URL` works through a transport installed with `Client.setMirrorNodeHttpConfig()`, which applications can use the same way.
 
 ### Default client settings values:
 
@@ -73,7 +73,7 @@ Only the test and example setup reads these variables (`test/integration/client/
 | setMaxBackoff                     | 8000 (milliseconds)                                        |
 | setNetworkUpdatePeriod            | 1 day                                                      |
 | setAutoValidateChecksums          | false                                                      |
-| setMaxExecutionTime               | If you use NodeClient default value is 10000 (miliseconds) |
+| setMaxExecutionTime               | If you use NodeClient default value is 10000 (milliseconds) |
 
 ## ED25519 or ECDSA key
 
@@ -85,7 +85,7 @@ For integration tests, an Ed25519 private key should be used. This is configured
 const operatorKey = PrivateKey.fromStringECDSA(options.env.OPERATOR_KEY);
 ```
 
-It's recomended to use ED25519 due to it's better speed and performance.
+It's recommended to use ED25519 due to its better speed and performance.
 
 ### Examples
 
@@ -128,7 +128,7 @@ This example behaves the same way as the React Native example.
 -   When running the examples, you can use any network of your choice. These examples are designed to demonstrate how a feature is intended to work and are optimized to function on any network you prefer.
 -   Unit tests do not require environment variables.
 
-See the [Solo Setup Guide](./SOLO_SETUP.md) for detailed instructions on setting up your local development environment.
+See the [Solo Quick Reference](./SOLO_QUICK_REFERENCE.md) for detailed instructions on setting up your local development environment.
 
 ## How to get my account keys and IDs?
 
@@ -147,7 +147,7 @@ For additional test accounts (Alice, Bob, Treasury, etc.), you can create them m
 solo ledger account create --generate-ecdsa-key --deployment solo-deployment --dev
 ```
 
-See the [Solo Setup Guide](./SOLO_SETUP.md) for more details.
+See the [Solo Quick Reference](./SOLO_QUICK_REFERENCE.md) for more details.
 
 ### Testnet and previewnet
 
@@ -162,7 +162,7 @@ To run the examples on the testnet, you can obtain your account keys and IDs fro
 -   Always use the `task install` command to install dependencies. Avoid manual installation with npm or yarn, as it can lead to configuration problems.
 -   Make sure Docker is running before starting Solo.
 
-For more troubleshooting help, see the [Solo Setup Guide](./SOLO_SETUP.md#troubleshooting).
+For more troubleshooting help, see the [Solo Quick Reference](./SOLO_QUICK_REFERENCE.md#quick-troubleshooting).
 
 ## Should I have multiple .env files like .env.local, .env.production, .envdevelopment etc?
 
@@ -378,7 +378,7 @@ client.setNodeWaitTime(5000); // Set node wait time to 5 seconds (5000 milliseco
 
 ### Logging
 
--   `setLogger` - Configure client logger. Setting a logger can give you additional information for debugging processes. This is an example of how you can use this fucntionality.
+-   `setLogger` - Configure client logger. Setting a logger can give you additional information for debugging processes. This is an example of how you can use this functionality.
 
 ```javascript
 const infoLogger = new Logger(LogLevel.Info);

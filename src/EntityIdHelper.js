@@ -7,7 +7,6 @@ import * as util from "./util.js";
 import base32 from "./base32.js";
 import * as HieroProto from "@hiero-ledger/proto";
 import PublicKey from "./PublicKey.js";
-import { getBytes } from "ethers";
 import EvmAddress from "./EvmAddress.js";
 
 /**
@@ -47,11 +46,11 @@ import EvmAddress from "./EvmAddress.js";
  */
 
 const regex =
-    /"^(0|(?:[1-9]\\d*))\\.(0|(?:[1-9]\\d*))\\.(0|(?:[1-9]\\d*))(?:-([a-z]{5}))?$/;
+    /^(0|(?:[1-9]\d*))\.(0|(?:[1-9]\d*))\.(0|(?:[1-9]\d*))(?:-([a-z]{5}))?$/;
 
 /**
  * This regex supports entity IDs
- *  - as stand alone nubmers
+ *  - as stand alone numbers
  *  - as shard.realm.num
  *  - as shard.realm.hex
  *  - can optionally provide checksum for any of the above
@@ -75,7 +74,7 @@ const ENTITY_NUM_OFFSET = 16;
 
 /**
  * This method is called by most entity ID constructors. It's purpose is to
- * deduplicate the constuctors.
+ * deduplicate the constructors.
  *
  * @param {number | Long | IEntityId} props
  * @param {(number | null | Long)=} realmOrNull
@@ -193,24 +192,46 @@ export function fromStringSplitter(text) {
 }
 
 /**
+ * Parse one number of an entity ID string. It must consist of decimal digits
+ * only and fit in a signed 64-bit integer. Otherwise `Long.fromString()` would
+ * silently drop everything from the first non-digit on, or wrap the number
+ * around, so that "18446744073709551617" becomes 1.
+ *
+ * @param {string} num
+ * @param {string} text
+ * @returns {Long}
+ */
+export function parseEntityNum(num, text) {
+    const value = Long.fromString(num);
+
+    // A number that wrapped around no longer matches its digits.
+    if (
+        !/^\d+$/.test(num) ||
+        value.toString() !== num.replace(/^0+(?=\d)/, "")
+    ) {
+        throw new Error(`failed to parse entity id: ${text}`);
+    }
+
+    return value;
+}
+
+/**
  * @param {string} text
  * @returns {IEntityIdResultWithChecksum}
  */
 export function fromString(text) {
     const result = fromStringSplitter(text);
 
-    if (
-        Number.isNaN(result.shard) ||
-        Number.isNaN(result.realm) ||
-        Number.isNaN(result.numOrHex)
-    ) {
-        throw new Error("invalid format for entity ID");
-    }
-
     return {
-        shard: result.shard != null ? Long.fromString(result.shard) : Long.ZERO,
-        realm: result.realm != null ? Long.fromString(result.realm) : Long.ZERO,
-        num: Long.fromString(result.numOrHex),
+        shard:
+            result.shard != null
+                ? parseEntityNum(result.shard, text)
+                : Long.ZERO,
+        realm:
+            result.realm != null
+                ? parseEntityNum(result.realm, text)
+                : Long.ZERO,
+        num: parseEntityNum(result.numOrHex, text),
         checksum: result.checksum,
     };
 }
@@ -400,7 +421,7 @@ export function _checksum(ledgerId, addr) {
     let s1 = 0; // Sum of odd positions (mod 11)
     let s = 0; // Weighted sum of all positions (mod p3)
     let sh = 0; // Hash of the ledger ID
-    let c = 0; // The checksum, as a single number
+    let c; // The checksum, as a single number
     const p3 = 26 * 26 * 26; // 3 digits in base 26
     const p5 = 26 * 26 * 26 * 26 * 26; // 5 digits in base 26
     const ascii_a = "a".charCodeAt(0); // 97
@@ -480,7 +501,7 @@ export function toStringWithChecksum(string, client) {
 
     if (client._network._ledgerId == null) {
         throw new Error(
-            "cannot calculate checksum with a client that does not contain a recognzied ledger ID",
+            "cannot calculate checksum with a client that does not contain a recognized ledger ID",
         );
     }
 
@@ -531,7 +552,7 @@ export function aliasToPublicKey(alias) {
     let key;
     try {
         key = HieroProto.proto.Key.decode(bytes);
-    } catch (e) {
+    } catch {
         throw new Error(
             "The alias is created with hollow account. Please use aliasToEvmAddress!",
         );
@@ -561,14 +582,14 @@ export function aliasToEvmAddress(alias) {
     if (!bytes) {
         return null;
     }
-    try {
-        HieroProto.proto.Key.decode(bytes);
+    // An EVM address alias is always 20 bytes, while a key alias is a
+    // protobuf-encoded Key (34 bytes for ed25519, 35 for ECDSA secp256k1).
+    if (bytes.length !== 20) {
         throw new Error(
             "The alias is created with ed25519 or ECDSASecp256k1 account. Please use aliasToPublicKey!",
         );
-    } catch (e) {
-        return toHexString(bytes);
     }
+    return toHexString(bytes);
 }
 
 /**
@@ -588,11 +609,7 @@ export function publicKeyToAlias(publicKey) {
             publicKey = `0x${publicKey}`;
         }
 
-        const bytes = getBytes(publicKey);
-        if (!bytes) {
-            return null;
-        }
-        return base32.encode(bytes);
+        return base32.encode(hex.decode(publicKey));
     }
 
     const publicKeyRaw =
@@ -614,8 +631,8 @@ export function publicKeyToAlias(publicKey) {
         publicKeyHex = `0x${publicKeyHex}`;
     }
 
-    const leadingBytes = getBytes(leadingHex);
-    const publicKeyBytes = getBytes(publicKeyHex);
+    const leadingBytes = hex.decode(leadingHex);
+    const publicKeyBytes = hex.decode(publicKeyHex);
     const publicKeyInBytes = appendBuffer(leadingBytes, publicKeyBytes);
     const alias = base32.encode(publicKeyInBytes);
     return alias;

@@ -8,12 +8,20 @@ import TopicId from "./TopicId.js";
 import Long from "long";
 import Timestamp from "../Timestamp.js";
 import { RST_STREAM } from "../Executable.js";
+import GrpcStatus from "../grpc/GrpcStatus.js";
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
  * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
  * @typedef {import("../channel/MirrorChannel.js").MirrorError} MirrorError
+ * @typedef {import("../MirrorNode.js").default} MirrorNode
  */
+
+/**
+ * grpc-js reports an HTTP 504 from the gateway in front of a mirror node as
+ * `14 UNAVAILABLE: Received HTTP status code 504`.
+ */
+const HTTP_GATEWAY_TIMEOUT = /HTTP status code 504/;
 
 /**
  * @template {Channel} ChannelT
@@ -141,20 +149,12 @@ export default class TopicMessageQuery {
                     // Retry on `NOT_FOUND`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`, and conditionally on `INTERNAL`
                     // if the message matches the right regex.
                     switch (error.code) {
-                        // INTERNAL
-
-                        case 13:
+                        case GrpcStatus.Internal._code:
                             return RST_STREAM.test(error.details.toString());
-                        // NOT_FOUND
-
-                        case 5:
-                        // RESOURCE_EXHAUSTED
-                        // eslint-disable-next-line no-fallthrough
-                        case 8:
-                        // UNAVAILABLE
-                        // eslint-disable-next-line no-fallthrough
-                        case 14:
-                        case 17:
+                        case GrpcStatus.NotFound._code:
+                        case GrpcStatus.ResourceExhausted._code:
+                        case GrpcStatus.Unavailable._code:
+                        case GrpcStatus.Timeout._code:
                             return true;
                         default:
                             return false;
@@ -180,6 +180,15 @@ export default class TopicMessageQuery {
          * @type {SubscriptionHandle | null}
          */
         this._handle = null;
+
+        /**
+         * Client time of the last `subscribe()` call. A retry before the first
+         * message resumes from here.
+         *
+         * @private
+         * @type {?Timestamp}
+         */
+        this._subscribeTime = null;
 
         this.setMaxBackoff(8000);
     }
@@ -214,6 +223,12 @@ export default class TopicMessageQuery {
     }
 
     /**
+     * Sets the consensus time to start receiving messages from.
+     *
+     * If not set, the mirror node starts at its current time. If the
+     * subscription fails before the first message arrives, the retry starts
+     * from the time `subscribe()` was called, read from the client clock.
+     *
      * @param {Timestamp | Date | number} startTime
      * @returns {TopicMessageQuery}
      */
@@ -322,6 +337,7 @@ export default class TopicMessageQuery {
     subscribe(client, errorHandler, listener) {
         this._handle = new SubscriptionHandle();
         this._listener = listener;
+        this._subscribeTime = Timestamp.fromDate(new Date());
 
         if (errorHandler != null) {
             this._errorHandler = errorHandler;
@@ -344,17 +360,23 @@ export default class TopicMessageQuery {
 
         const list = new Map();
 
-        const streamHandler = client._mirrorNetwork
-            .getNextMirrorNode()
-            .getChannel()
-            .makeServerStreamRequest(
-                "ConsensusService",
-                "subscribeTopic",
-                request,
-                (data) => this._handleMessage(data, list),
-                (error) => this._handleError(error, client),
-                this._completionHandler,
-            );
+        const node = client._mirrorNetwork.getNextMirrorNode();
+        let receivedData = false;
+
+        const streamHandler = node.getChannel().makeServerStreamRequest(
+            "ConsensusService",
+            "subscribeTopic",
+            request,
+            (data) => {
+                if (!receivedData) {
+                    receivedData = true;
+                    client._mirrorNetwork.decreaseBackoff(node);
+                }
+                this._handleMessage(data, list);
+            },
+            (error) => this._handleError(error, client, node),
+            this._completionHandler,
+        );
 
         if (this._handle != null) {
             this._handle._setCall(() => streamHandler());
@@ -476,19 +498,51 @@ export default class TopicMessageQuery {
      * @private
      * @param {MirrorError | Error} error - The error that occurred
      * @param {Client<Channel>} client - The client to use for retries
+     * @param {MirrorNode} node - The mirror node the failed stream used
      * @returns {void}
      */
-    _handleError(error, client) {
+    _handleError(error, client, node) {
         const message = error instanceof Error ? error.message : error.details;
 
         if (this._handle?._unsubscribed) {
             return;
         }
 
+        // Back the node off, so that the next attempt prefers another mirror
+        // node while this one recovers.
+        if (this._isMirrorNodeFailure(error)) {
+            client._mirrorNetwork.increaseBackoff(node);
+        }
+
         if (this.shouldRetry(error)) {
-            this._scheduleRetry(client, message);
+            this._scheduleRetry(client, message, node);
         } else {
             this._errorHandler(null, new Error(message));
+        }
+    }
+
+    /**
+     * Determines if an error means that the mirror node itself failed, as
+     * opposed to an error about the request, such as a topic that does not
+     * exist yet.
+     * @private
+     * @param {MirrorError | Error} error - The error to check
+     * @returns {boolean} - Whether the mirror node failed
+     */
+    _isMirrorNodeFailure(error) {
+        // Errors which are not `MirrorError` are lower level HTTP/2 errors.
+        if (error instanceof Error) {
+            return true;
+        }
+
+        switch (error.code) {
+            case GrpcStatus.Internal._code:
+                return RST_STREAM.test(error.details.toString());
+            // An HTTP 504 is also reported as UNAVAILABLE.
+            case GrpcStatus.Unavailable._code:
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -507,17 +561,28 @@ export default class TopicMessageQuery {
      * @private
      * @param {Client<Channel>} client - The client to use for the retry
      * @param {string} errorMessage - The error message for logging
+     * @param {MirrorNode} node - The mirror node the failed stream used
      * @returns {void}
      */
-    _scheduleRetry(client, errorMessage) {
+    _scheduleRetry(client, errorMessage, node) {
         const delay = Math.min(250 * 2 ** this._attempt, this._maxBackoff);
+        const reason = HTTP_GATEWAY_TIMEOUT.test(errorMessage)
+            ? `Mirror node timed out (${errorMessage})`
+            : errorMessage;
 
         console.warn(
             `Error subscribing to topic ${
                 this._topicId?.toString() ?? "UNKNOWN"
-            } ` +
-                `during attempt ${this._attempt}. Waiting ${delay} ms before next attempt: ${errorMessage}`,
+            } on mirror node ${node.address.toString()} ` +
+                `during attempt ${this._attempt}. Waiting ${delay} ms before next attempt: ${reason}`,
         );
+
+        // Without a start time the mirror node starts at its own "now" on every
+        // attempt, so messages sent between subscribe() and this retry would be
+        // skipped (a chunked message would never reassemble).
+        if (this._startTime == null) {
+            this._startTime = this._subscribeTime;
+        }
 
         this._attempt += 1;
         setTimeout(() => this._makeServerStreamRequest(client), delay);

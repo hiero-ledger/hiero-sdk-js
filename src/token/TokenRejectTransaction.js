@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import AccountId from "../account/AccountId.js";
 import Transaction from "../transaction/Transaction.js";
-import { TRANSACTION_REGISTRY } from "../transaction/Transaction.js";
 import TokenReference from "../token/TokenReference.js";
 
 /**
@@ -17,7 +16,8 @@ import TokenReference from "../token/TokenReference.js";
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
- * @typedef {import("../client/Client.js").default<*, *>} Client
+ * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
+ * @typedef {import("../client/Client.js").default<Channel, MirrorChannel>} Client
  * @typedef {import("../transaction/TransactionId.js").default} TransactionId
  * @typedef {import("../token/TokenId.js").default} TokenId
  * @typedef {import("../token/NftId.js").default} NftId
@@ -203,6 +203,25 @@ export default class TokenRejectTransaction extends Transaction {
     }
 
     /**
+     * @param {Client} client
+     */
+    _validateChecksums(client) {
+        if (this._owner != null) {
+            this._owner.validateChecksum(client);
+        }
+
+        for (const tokenId of this._tokenIds != null ? this._tokenIds : []) {
+            if (tokenId != null) {
+                tokenId.validateChecksum(client);
+            }
+        }
+
+        for (const transfer of this._nftIds) {
+            transfer.tokenId.validateChecksum(client);
+        }
+    }
+
+    /**
      * @override
      * @internal
      * @param {Channel} channel
@@ -255,8 +274,3 @@ export default class TokenRejectTransaction extends Transaction {
         return `TokenRejectTransaction:${timestamp.toString()}`;
     }
 }
-TRANSACTION_REGISTRY.set(
-    "tokenReject",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    TokenRejectTransaction._fromProtobuf,
-);

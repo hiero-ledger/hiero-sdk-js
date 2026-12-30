@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Hbar from "../Hbar.js";
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 import * as utf8 from "../encoding/utf8.js";
 import FileId from "./FileId.js";
 import TransactionId from "../transaction/TransactionId.js";
@@ -177,8 +175,10 @@ export default class FileAppendTransaction extends Transaction {
             const firstValidStart = transactionIds[0].validStart;
             const secondValidStart = transactionIds[1].validStart;
             if (firstValidStart && secondValidStart) {
-                chunkInterval = secondValidStart.nanos
-                    .sub(firstValidStart.nanos)
+                chunkInterval = secondValidStart.seconds
+                    .sub(firstValidStart.seconds)
+                    .mul(1000000000)
+                    .add(secondValidStart.nanos.sub(firstValidStart.nanos))
                     .toNumber();
             }
         }
@@ -319,6 +319,7 @@ export default class FileAppendTransaction extends Transaction {
         if (chunkSize <= 0) {
             throw new Error("Chunk size must be greater than 0");
         }
+        this._requireNotFrozen();
         this._chunkSize = chunkSize;
         return this;
     }
@@ -335,6 +336,7 @@ export default class FileAppendTransaction extends Transaction {
      * @returns {this}
      */
     setChunkInterval(chunkInterval) {
+        this._requireNotFrozen();
         this._chunkInterval = chunkInterval;
         return this;
     }
@@ -377,14 +379,9 @@ export default class FileAppendTransaction extends Transaction {
 
             nextTransactionId = new TransactionId(
                 /** @type {AccountId} */ (nextTransactionId.accountId),
-                new Timestamp(
-                    /** @type {Timestamp} */ (
-                        nextTransactionId.validStart
-                    ).seconds,
-                    /** @type {Timestamp} */ (
-                        nextTransactionId.validStart
-                    ).nanos.add(this._chunkInterval),
-                ),
+                /** @type {Timestamp} */ (
+                    nextTransactionId.validStart
+                ).plusNanos(this._chunkInterval),
             );
         }
 
@@ -589,6 +586,3 @@ export default class FileAppendTransaction extends Transaction {
         };
     }
 }
-
-// eslint-disable-next-line @typescript-eslint/unbound-method
-TRANSACTION_REGISTRY.set("fileAppend", FileAppendTransaction._fromProtobuf);

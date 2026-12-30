@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { vi } from "vitest";
-import { Client } from "../../src/index.js";
+import { Client, FileId } from "../../src/index.js";
 import AddressBookQueryWeb from "../../src/network/AddressBookQueryWeb.js";
+import WebClient from "../../src/client/WebClient.js";
+import NativeClient from "../../src/client/NativeClient.js";
 import HttpResponse from "../../src/http/HttpResponse.js";
 import HttpTransportError, {
     HttpTransportErrorCode,
@@ -94,6 +96,34 @@ describe("AddressBookQueryWeb", function () {
         clients = [];
         vi.restoreAllMocks();
     });
+
+    for (const { nodeId, accountId } of [
+        { nodeId: 37, accountId: "0.0.40" },
+        { nodeId: 39, accountId: "0.0.42" },
+    ]) {
+        for (const ClientType of [WebClient, NativeClient]) {
+            it(`keeps node${nodeId} in ${ClientType.name} when mirror proxy metadata is absent`, async function () {
+                const fake = new FakeHttpTransport().respondJson(200, {
+                    nodes: [{ ...node(nodeId), grpc_proxy_endpoint: null }],
+                });
+                const client = ClientType.forMainnet();
+                clients.push(client);
+                client.setMirrorNodeHttpConfig({ transport: fake });
+                const endpoint = `node${nodeId}.swirldslabs.com:443`;
+
+                expect(client.network[endpoint]?.toString()).to.equal(
+                    accountId,
+                );
+
+                await client.updateNetwork();
+
+                expect(fake.requests).to.have.length(1);
+                expect(client.network[endpoint]?.toString()).to.equal(
+                    accountId,
+                );
+            });
+        }
+    }
 
     it("does not retry a 4xx and surfaces the mirror node detail", async function () {
         const fake = new FakeHttpTransport(() =>
@@ -371,13 +401,13 @@ describe("AddressBookQueryWeb", function () {
         expect(fake.requests).to.have.length(1);
     });
 
-    it("targets the local REST port on a loopback mirror node whatever its configured port", async function () {
+    it("asks a loopback mirror node on its configured port, over HTTP", async function () {
         const fake = new FakeHttpTransport().respondJson(200, { nodes: [] });
 
-        await query().execute(track(fake, { mirror: "127.0.0.1:5600" }));
+        await query().execute(track(fake, { mirror: "127.0.0.1:38081" }));
 
         expect(fake.requests[0].url).to.equal(
-            "http://127.0.0.1:5551/api/v1/network/nodes?file.id=0.0.102&limit=25",
+            "http://127.0.0.1:38081/api/v1/network/nodes?file.id=0.0.102&limit=25",
         );
     });
 
@@ -418,5 +448,59 @@ describe("AddressBookQueryWeb", function () {
         expect(fake.requests[0].url).to.equal(
             "https://mirror.example.com:443/api/v1/network/nodes?file.id=0.0.102&limit=25",
         );
+    });
+
+    describe("fields", function () {
+        it("should default fileId and limit to null", function () {
+            const addressBookQuery = new AddressBookQueryWeb();
+
+            expect(addressBookQuery.fileId).to.be.null;
+            expect(addressBookQuery.limit).to.be.null;
+        });
+
+        it("should set the fields given in props", function () {
+            const addressBookQuery = new AddressBookQueryWeb({
+                fileId: new FileId(0, 0, 102),
+                limit: 5,
+            });
+
+            expect(addressBookQuery.fileId.toString()).to.equal("0.0.102");
+            expect(addressBookQuery.limit).to.equal(5);
+        });
+
+        it("setFileId() should accept an instance or a string and be chainable", function () {
+            const fileId = new FileId(0, 0, 102);
+            const addressBookQuery = new AddressBookQueryWeb();
+
+            expect(addressBookQuery.setFileId(fileId)).to.equal(
+                addressBookQuery,
+            );
+            expect(addressBookQuery.fileId.toString()).to.equal("0.0.102");
+            expect(addressBookQuery.fileId).to.not.equal(fileId);
+
+            addressBookQuery.setFileId("0.0.101");
+            expect(addressBookQuery.fileId.toString()).to.equal("0.0.101");
+        });
+
+        it("setLimit() should set the limit and be chainable", function () {
+            const addressBookQuery = new AddressBookQueryWeb();
+
+            expect(addressBookQuery.setLimit(5)).to.equal(addressBookQuery);
+            expect(addressBookQuery.limit).to.equal(5);
+        });
+
+        it("should send the limit instead of the default page size", async function () {
+            const fake = new FakeHttpTransport().respondJson(200, {
+                nodes: [],
+            });
+
+            await query()
+                .setLimit(5)
+                .execute(track(fake, { mirror: "mirror.example.com:443" }));
+
+            expect(fake.requests[0].url).to.equal(
+                "https://mirror.example.com:443/api/v1/network/nodes?file.id=0.0.102&limit=5",
+            );
+        });
     });
 });

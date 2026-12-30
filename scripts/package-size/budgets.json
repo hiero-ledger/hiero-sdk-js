@@ -1,0 +1,21 @@
+[
+    {
+        "dir": ".",
+        "maxFiles": 2500,
+        "maxUnpackedMB": 20,
+        "maxGrowthPercent": 25
+    },
+    {
+        "dir": "packages/proto",
+        "maxFiles": 20,
+        "maxUnpackedMB": 15,
+        "maxGrowthPercent": 25,
+        "forbiddenPaths": ["src/services/"]
+    },
+    {
+        "dir": "packages/cryptography",
+        "maxFiles": 300,
+        "maxUnpackedMB": 5,
+        "maxGrowthPercent": 50
+    }
+]

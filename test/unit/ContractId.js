@@ -1,4 +1,10 @@
-import { ContractId } from "../../src/index.js";
+import {
+    Client,
+    ContractId,
+    DelegateContractId,
+    Key,
+} from "../../src/index.js";
+import BadEntityIdError from "../../src/BadEntityIdError.js";
 import * as hex from "../../src/encoding/hex.js";
 import Long from "long";
 
@@ -26,6 +32,16 @@ describe("ContractId", function () {
         const emvAddresContractId = ContractId.fromEvmAddress(1, 2, evmAddress);
 
         expect(emvAddresContractId.toString()).to.be.equal(`1.2.${evmAddress}`);
+    });
+
+    it("clones EVM ContractId bytes independently", function () {
+        const contractId = ContractId.fromEvmAddress(1, 2, evmAddress);
+        const cloned = contractId.clone();
+
+        cloned.evmAddress.fill(0);
+        expect(contractId.toEvmAddress()).toBe(evmAddress);
+        contractId.evmAddress.fill(255);
+        expect(cloned.evmAddress).toEqual(new Uint8Array(20));
     });
 
     it("toProtobuf() with evmAddres", function () {
@@ -188,5 +204,178 @@ describe("ContractId", function () {
             // Then the resulting EVM address is the evm address
             expect(result).to.equal(evmAddress);
         });
+    });
+
+    describe("fromString()", function () {
+        it("should parse valid entity IDs", function () {
+            expect(ContractId.fromString("0.0.123").toString()).to.equal(
+                "0.0.123",
+            );
+            expect(ContractId.fromString("0.0.123").checksum).to.be.null;
+            expect(ContractId.fromString("123").toString()).to.equal("0.0.123");
+            expect(ContractId.fromString("1.2.3").toString()).to.equal("1.2.3");
+            expect(ContractId.fromString("0.0.0123").toString()).to.equal(
+                "0.0.123",
+            );
+            expect(ContractId.fromString("0.0.123-vfmkw").toString()).to.equal(
+                "0.0.123",
+            );
+            expect(ContractId.fromString("0.0.123-vfmkw").checksum).to.equal(
+                "vfmkw",
+            );
+        });
+
+        it("should throw when the entity number contains letters", function () {
+            for (const text of ["0.0.12ab34", "0.0.ff", "0.0.5a", "0.0.1e3"]) {
+                expect(() => ContractId.fromString(text)).to.throw(
+                    `failed to parse entity id: ${text}`,
+                );
+            }
+        });
+
+        it("should throw for DelegateContractId when the entity number contains letters", function () {
+            expect(() => DelegateContractId.fromString("0.0.12ab34")).to.throw(
+                "failed to parse entity id: 0.0.12ab34",
+            );
+        });
+
+        it("should still parse a 40 character EVM address", function () {
+            const evm = "0011223344556677889900112233445577889900";
+            expect(ContractId.fromString(`0.0.${evm}`).toString()).to.equal(
+                `0.0.${evm}`,
+            );
+            expect(ContractId.fromString(`0.0.${evm}`).checksum).to.be.null;
+            expect(ContractId.fromString(`0.0.${evm}-vfmkw`).checksum).to.be
+                .null;
+        });
+    });
+    describe("toBytes() / fromBytes()", function () {
+        const nonLongZeroAddress = "742d35cc6634c0532925a3b844bc454e4438f44e";
+
+        it("should keep a non-long-zero EVM address", function () {
+            const contractId = ContractId.fromEvmAddress(
+                0,
+                0,
+                nonLongZeroAddress,
+            );
+
+            const roundTripped = ContractId.fromBytes(contractId.toBytes());
+
+            expect(roundTripped.toString()).to.equal(
+                `0.0.${nonLongZeroAddress}`,
+            );
+            expect(roundTripped.toEvmAddress()).to.equal(nonLongZeroAddress);
+            expect(roundTripped.num.toNumber()).to.equal(0);
+            expect(roundTripped.equals(contractId)).to.be.true;
+        });
+
+        it("should keep a non-long-zero EVM address with non-zero shard/realm", function () {
+            const contractId = ContractId.fromEvmAddress(
+                5,
+                10,
+                nonLongZeroAddress,
+            );
+
+            const roundTripped = ContractId.fromBytes(contractId.toBytes());
+
+            expect(roundTripped.toString()).to.equal(
+                `5.10.${nonLongZeroAddress}`,
+            );
+            expect(roundTripped.shard.toNumber()).to.equal(5);
+            expect(roundTripped.realm.toNumber()).to.equal(10);
+            expect(roundTripped.equals(contractId)).to.be.true;
+        });
+
+        it("should keep the num of a long-zero EVM address", function () {
+            const longZeroAddress = "00000000000000000000000000000000000004d2"; // 1234
+            const contractId = ContractId.fromEvmAddress(1, 1, longZeroAddress);
+
+            const roundTripped = ContractId.fromBytes(contractId.toBytes());
+
+            expect(roundTripped.toString()).to.equal("1.1.1234");
+            expect(roundTripped.num.toNumber()).to.equal(1234);
+            expect(roundTripped.evmAddress).to.be.null;
+            expect(roundTripped.toEvmAddress()).to.equal(longZeroAddress);
+        });
+
+        it("should leave evmAddress null for a numeric id", function () {
+            const contractId = new ContractId(1, 2, 3);
+
+            const roundTripped = ContractId.fromBytes(contractId.toBytes());
+
+            expect(roundTripped.toString()).to.equal("1.2.3");
+            expect(roundTripped.evmAddress).to.be.null;
+            expect(roundTripped.compare(contractId)).to.equal(0);
+        });
+
+        it("should keep the EVM address of a ContractId used as a key", function () {
+            const contractId = ContractId.fromEvmAddress(
+                0,
+                0,
+                nonLongZeroAddress,
+            );
+
+            const fromKey = Key._fromProtobufKey(contractId._toProtobufKey());
+
+            expect(fromKey).to.be.instanceOf(ContractId);
+            expect(fromKey.toString()).to.equal(`0.0.${nonLongZeroAddress}`);
+        });
+
+        it("_fromProtobuf() should copy the EVM address", function () {
+            const evmAddressBytes = hex.decode(nonLongZeroAddress);
+
+            const contractId = ContractId._fromProtobuf({
+                shardNum: Long.ZERO,
+                realmNum: Long.ZERO,
+                evmAddress: evmAddressBytes,
+            });
+            evmAddressBytes.fill(0);
+
+            expect(contractId.toEvmAddress()).to.equal(nonLongZeroAddress);
+        });
+
+        it("_fromProtobuf() should treat an empty EVM address as unset", function () {
+            const contractId = ContractId._fromProtobuf({
+                shardNum: Long.ZERO,
+                realmNum: Long.ZERO,
+                contractNum: Long.fromNumber(7),
+                evmAddress: new Uint8Array(),
+            });
+
+            expect(contractId.evmAddress).to.be.null;
+            expect(contractId.toString()).to.equal("0.0.7");
+        });
+    });
+});
+
+describe("deprecated", function () {
+    let warn;
+    let testnet;
+    let mainnet;
+
+    beforeEach(function () {
+        warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        testnet = Client.forTestnet({ scheduleNetworkUpdate: false });
+        mainnet = Client.forMainnet({ scheduleNetworkUpdate: false });
+    });
+
+    afterEach(function () {
+        testnet.close();
+        mainnet.close();
+        vi.restoreAllMocks();
+    });
+
+    it("validate passes when the checksum matches the client's network", function () {
+        ContractId.fromString("0.0.123-esxsf").validate(testnet);
+
+        expect(warn).toHaveBeenCalledWith(
+            "Deprecated: Use `validateChecksum` instead",
+        );
+    });
+
+    it("validate throws BadEntityIdError when the checksum is for another network", function () {
+        expect(() =>
+            ContractId.fromString("0.0.123-esxsf").validate(mainnet),
+        ).to.throw(BadEntityIdError);
     });
 });

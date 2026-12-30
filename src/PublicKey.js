@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { PublicKey as PublicKeyCrypto } from "@hiero-ledger/cryptography";
-import { arrayEqual } from "./array.js";
+import { arrayEqual } from "./util.js";
 import Key from "./Key.js";
 import CACHE from "./Cache.js";
 
@@ -195,6 +195,15 @@ export default class PublicKey extends Key {
     }
 
     /**
+     * Returns secp256k1 x || y coordinates without the SEC1 prefix.
+     * @returns {Uint8Array}
+     * @throws {Error} If this is an Ed25519 key.
+     */
+    toBytesRawUncompressed() {
+        return this._key.toBytesRawUncompressed();
+    }
+
+    /**
      * @deprecated Use `toEvmAddress()` instead.
      * @returns {string}
      */
@@ -213,7 +222,7 @@ export default class PublicKey extends Key {
      * @returns {string}
      */
     toString() {
-        return this._key.toString();
+        return this._key.toStringDer();
     }
 
     /**
@@ -306,6 +315,3 @@ export default class PublicKey extends Key {
         );
     }
 }
-
-CACHE.setPublicKeyED25519((key) => PublicKey.fromBytesED25519(key));
-CACHE.setPublicKeyECDSA((key) => PublicKey.fromBytesECDSA(key));

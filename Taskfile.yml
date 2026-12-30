@@ -156,9 +156,15 @@ tasks:
             - npx eslint --fix "src/**/*.js"
             - cd test && npx eslint --fix "integration/**/*.js"
 
+    "size:check":
+        desc: "Fail when a published package tarball would exceed its budget in scripts/package-size/budgets.json"
+        cmds:
+            - node scripts/package-size/check-package-sizes.mjs
+
     "test:release":
         cmds:
             - task: build
+            - task: size:check
             - task: test:unit
             - task: examples:build
             - task: simple_rest_signature_provider:build
@@ -169,6 +175,11 @@ tasks:
             - "test:unit"
             - "test:integration"
 
+    "test:bundle":
+        desc: "Bundle the packed packages with webpack, Vite and esbuild and check that fromBytes() still finds every class (needs task build)"
+        cmds:
+            - node test/bundle/run.mjs {{.CLI_ARGS}}
+
     "test:unit":
         deps:
             - "test:unit:node"
@@ -177,6 +188,12 @@ tasks:
     "test:unit:node":
         cmds:
             - npx vitest --config=test/vitest-node.config.ts {{.CLI_ARGS}}
+    "test:unit:tck":
+        desc: Build the SDK, install TCK dependencies and run the TCK server tests
+        cmds:
+            - task: build:compile
+            - cd tck && npm ci
+            - npx vitest run --config=test/vitest-tck.config.ts {{.CLI_ARGS}}
     "test:unit:node:codecov":
         cmds:
             - npx vitest --coverage --config=test/vitest-node.config.ts {{.CLI_ARGS}}
@@ -249,7 +266,13 @@ tasks:
         deps:
             - "build"
         cmds:
-            - pnpm pack --out {{.CLI_ARGS}}
+            # pnpm 9.15.5 (packageManager in the root package.json) has no `pack --out`:
+            # pack into a temp dir, then move the tarball to the requested name.
+            - |
+              PACK_DIR="$(mktemp -d)"
+              pnpm pack --pack-destination "${PACK_DIR}"
+              mv "${PACK_DIR}"/*.tgz "{{.CLI_ARGS}}"
+              rmdir "${PACK_DIR}"
             - ls -lh {{.CLI_ARGS}}
 
     "publish":

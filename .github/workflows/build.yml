@@ -18,7 +18,6 @@ defaults:
 
 permissions:
   contents: read
-  pull-requests: write
 
 env:
   CG_EXEC: ionice -c 2 -n 2 nice -n 19
@@ -33,7 +32,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -48,18 +47,24 @@ jobs:
           version: 3.35.1
 
       - name: Install PNPM
-        uses: step-security/action-setup@c9d80a280aaf584da8c913342a763a6de6452c7a # v6.0.10
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
         with:
           version: 9.15.5
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
 
       - name: Build @hiero-ledger/sdk
         run: task -v build
+
+      - name: Check published package sizes
+        run: task -v size:check
+
+      - name: Check bundled packages with webpack, Vite and esbuild
+        run: task -v test:bundle
 
   test:
     name: Test using Node ${{ matrix.node }}
@@ -74,7 +79,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -89,12 +94,12 @@ jobs:
           version: 3.35.1
 
       - name: Install PNPM
-        uses: step-security/action-setup@c9d80a280aaf584da8c913342a763a6de6452c7a # v6.0.10
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
         with:
           version: 9.15.5
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -110,7 +115,7 @@ jobs:
 
       - name: Prepare Hiero Solo
         id: solo
-        uses: hiero-ledger/hiero-solo-action@531a2b283ca4912df537d64bf89da0f6be4c2574 # 0.22.0
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
         with:
           installMirrorNode: true
           soloVersion: v0.91.0
@@ -118,14 +123,17 @@ jobs:
           installBlockNode: true
           hieroVersion: v0.73.0
           mirrorNodeVersion: v0.153.0
-          haproxyPort: 50211
-          mirrorNodePortRest: 5551
+          haproxyPort: 35211
+          # One mirror node URL, 127.0.0.1:38081, for gRPC, REST, Java REST
+          # and web3: the SDK uses it as is and the local-node preset points
+          # at it (#3590).
+          enableMirrorIngress: true
           grpcProxyPort: 8080
 
       # The Solo action reaches the consensus node through a kubectl
       # port-forward and haproxy. In the hung runs that path stopped answering
       # a minute or two into the tests while envoy's direct path to the same
-      # node kept working, so 50211 (and 36211 in dual mode) is connected
+      # node kept working, so 35211 (and 36211 in dual mode) is connected
       # straight to the node's NodePort instead; the script header has the
       # details and the fallbacks.
       - name: Connect the consensus node port directly
@@ -159,8 +167,11 @@ jobs:
       - name: Test Unit Coverage @hiero-ledger/sdk
         run: ${{ env.CG_EXEC }} task test:unit:codecov
 
+      - name: Test CLPR TCK adapters
+        run: task test:unit:tck
+
       - name: Upload Test Coverage Artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-test
           if-no-files-found: error
@@ -174,7 +185,7 @@ jobs:
 
       - name: Upload consensus port forward logs
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: consensus-port-forward-test-node-${{ matrix.node }}
           path: ${{ runner.temp }}/consensus-port-forward/
@@ -192,7 +203,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -207,12 +218,12 @@ jobs:
           version: 3.35.1
 
       - name: Install PNPM
-        uses: step-security/action-setup@c9d80a280aaf584da8c913342a763a6de6452c7a # v6.0.10
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
         with:
           version: 9.15.5
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -228,15 +239,22 @@ jobs:
 
       - name: Prepare Hiero Solo
         id: solo
-        uses: hiero-ledger/hiero-solo-action@531a2b283ca4912df537d64bf89da0f6be4c2574 # 0.22.0
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
         with:
           installMirrorNode: true
           soloVersion: v0.91.0
           nodeVersion: ${{ matrix.node }}
           hieroVersion: v0.73.0
           mirrorNodeVersion: v0.153.0
+          # Not Solo's 35211: these tests make the SDK replace its nodes
+          # with the address book, which lists node 1 by its pod port as
+          # network-node1-svc.solo.svc.cluster.local:50211, and the action
+          # points that name at 127.0.0.1, so node 1 has to answer on 50211.
           haproxyPort: 50211
-          mirrorNodePortRest: 5551
+          # One mirror node URL, 127.0.0.1:38081, for gRPC, REST, Java REST
+          # and web3: the SDK uses it as is and the local-node preset points
+          # at it (#3590).
+          enableMirrorIngress: true
           grpcProxyPort: 8080
           dualMode: true
           dualModeGrpcProxyPort: 8081
@@ -244,10 +262,12 @@ jobs:
       # The Solo action reaches the consensus node through a kubectl
       # port-forward and haproxy. In the hung runs that path stopped answering
       # a minute or two into the tests while envoy's direct path to the same
-      # node kept working, so 50211 (and 36211 in dual mode) is connected
-      # straight to the node's NodePort instead; the script header has the
-      # details and the fallbacks.
+      # node kept working, so 50211 (see haproxyPort above) and 36211 are
+      # connected straight to the nodes' NodePorts instead; the script header
+      # has the details and the fallbacks.
       - name: Connect the consensus node port directly
+        env:
+          CONSENSUS_PORTS: "50211,36211"
         run: node .github/scripts/forward-consensus-port.mjs
 
       - name: Set Operator Account
@@ -264,7 +284,7 @@ jobs:
         run: task test:integration:dual-mode:codecov -- --bail=1
 
       - name: Upload DAB Coverage Artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-dab
           if-no-files-found: error
@@ -274,9 +294,112 @@ jobs:
 
       - name: Upload consensus port forward logs
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: consensus-port-forward-dab-tests-node-${{ matrix.node }}
+          path: ${{ runner.temp }}/consensus-port-forward/
+          if-no-files-found: ignore
+
+  shard-realm-tests:
+    name: Shard and Realm Tests using Node ${{ matrix.node }}
+    runs-on: hiero-client-sdk-linux-medium
+    # The Solo action has no shard or realm inputs, so this job deploys with
+    # scripts/solo-setup.js, which passes them to `solo deployment config
+    # create`. Every entity on the network is then 1.2.x; distinct values
+    # also catch code that swaps the two.
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        node: [ "22" ]
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install Task
+        uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
+        with:
+          version: 3.35.1
+
+      - name: Install PNPM
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
+        with:
+          version: 9.15.5
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: task install
+
+      - name: Install Playwright Dependencies
+        run: |
+          sudo npx playwright install-deps
+          npx playwright install
+
+      # Same kind and kubectl as the Solo action uses in the other jobs.
+      - name: Setup Kind
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+          node_image: kindest/node:v1.32.2@sha256:f226345927d7e348497136874b6d207e0b32cc52154ad8323129352923a3142f
+          version: v0.29.0
+          kubectl_version: v1.32.2
+
+      - name: Install Solo
+        run: npm install -g @hashgraph/solo@0.91.0
+
+      - name: Deploy a network in shard 1, realm 2
+        timeout-minutes: 30
+        run: task solo:setup -- --shard 1 --realm 2
+
+      - name: Connect the consensus node port directly
+        run: node .github/scripts/forward-consensus-port.mjs
+
+      # The tests take the shard and realm from the operator account, so a
+      # setup that quietly fell back to 0.0 would pass them without testing
+      # anything.
+      - name: Check the operator is in shard 1, realm 2
+        run: grep -q '^OPERATOR_ID=1\.2\.' .env
+
+      - name: Run Shard and Realm Integration Tests
+        timeout-minutes: 15
+        run: >-
+          task test:integration:node -- --bail=1
+          test/integration/ShardRealmIntegrationTest.js
+          test/integration/AccountIdTest.js
+          test/integration/ContractIdTest.js
+
+      # A browser cannot read CONFIG_FILE, so the browser suite starts from
+      # local-node and switches to the node's gRPC-Web proxy with
+      # NODE_WEB_IP and NODE_ACCOUNT_ID, which calls client.setNetwork().
+      # That keeps the client in 0.0 unless setNetwork() takes the shard and
+      # realm from the nodes (#4646).
+      - name: Run Shard and Realm Browser Integration Tests
+        timeout-minutes: 15
+        env:
+          HEDERA_NETWORK: local-node
+          NODE_WEB_IP: 127.0.0.1:8080
+          NODE_ACCOUNT_ID: 1.2.3
+        run: >-
+          task test:integration:browser -- --bail=1
+          test/integration/ShardRealmIntegrationTest.js
+
+      - name: Upload consensus port forward logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: consensus-port-forward-shard-realm-tests-node-${{ matrix.node }}
           path: ${{ runner.temp }}/consensus-port-forward/
           if-no-files-found: ignore
 
@@ -289,7 +412,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -299,19 +422,19 @@ jobs:
           submodules: recursive
 
       - name: Download Test Coverage Artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-test
           path: .
 
       - name: Download DAB Coverage Artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-dab
           path: .
 
       - name: Upload Coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: >-
@@ -334,7 +457,7 @@ jobs:
         node: [ "22" ]
     steps:
       -  name: Harden Runner
-         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
          with:
           egress-policy: audit
 
@@ -349,12 +472,12 @@ jobs:
           version: 3.35.1
 
       - name: Install PNPM
-        uses: step-security/action-setup@c9d80a280aaf584da8c913342a763a6de6452c7a # v6.0.10
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
         with:
           version: 9.15.5
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -364,7 +487,7 @@ jobs:
 
       - name: Prepare Hiero Solo
         id: solo
-        uses: hiero-ledger/hiero-solo-action@531a2b283ca4912df537d64bf89da0f6be4c2574 # 0.22.0
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
         with:
           installMirrorNode: true
           soloVersion: v0.91.0
@@ -372,14 +495,17 @@ jobs:
           installBlockNode: true
           hieroVersion: v0.73.0
           mirrorNodeVersion: v0.153.0
-          haproxyPort: 50211
-          mirrorNodePortRest: 5551
+          haproxyPort: 35211
+          # One mirror node URL, 127.0.0.1:38081, for gRPC, REST, Java REST
+          # and web3: the SDK uses it as is and the local-node preset points
+          # at it (#3590).
+          enableMirrorIngress: true
           grpcProxyPort: 8080
 
       # The Solo action reaches the consensus node through a kubectl
       # port-forward and haproxy. In the hung runs that path stopped answering
       # a minute or two into the tests while envoy's direct path to the same
-      # node kept working, so 50211 (and 36211 in dual mode) is connected
+      # node kept working, so 35211 (and 36211 in dual mode) is connected
       # straight to the node's NodePort instead; the script header has the
       # details and the fallbacks.
       - name: Connect the consensus node port directly
@@ -437,17 +563,297 @@ jobs:
             exit 1
           }
 
-      - name: Type-check excluded React Native examples
+      - name: Type-check excluded React Native example
         run: |
           cd examples/react-native-example
-          ./node_modules/.bin/tsc --noEmit
-          cd ../react-native-example-legacy
           ./node_modules/.bin/tsc --noEmit
 
       - name: Upload consensus port forward logs
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: consensus-port-forward-examples-node-${{ matrix.node }}
           path: ${{ runner.temp }}/consensus-port-forward/
           if-no-files-found: ignore
+
+  tck:
+    # The job name is the status check context: "Build & Test / TCK
+    # Compatibility". It is meant to become a required check (repository
+    # ruleset 650010, next to "Test using Node 22"), so rename it only
+    # together with the ruleset.
+    name: TCK Compatibility
+    runs-on: hiero-client-sdk-linux-large
+    # Runs the hiero-sdk-tck conformance suite against this commit through the
+    # JSON-RPC server in tck/, which uses the local build (file:..). It starts
+    # only after the required jobs of this workflow (Build using Node 22 and
+    # 24, Test using Node 22) have passed, so a change that already fails a
+    # build or a test does not spend a Solo network and a large runner on it.
+    # The gate is limited to required jobs on purpose: a job skipped behind a
+    # failed prerequisite counts as passed for a required check, and the
+    # required prerequisite is what then blocks the merge.
+    needs:
+      - build
+      - test
+    # A healthy run takes about 15 min: build 1, Solo 5, tests 7
+    # (hiero-sdk-tck run 37763450768 on 9ace346d: 2189 passed, 233 pending).
+    timeout-minutes: 45
+    env:
+      NODE_VERSION: "22"
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install Task
+        uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
+        with:
+          version: 3.35.1
+
+      - name: Install PNPM
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
+        with:
+          version: 9.15.5
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies and build SDK
+        run: task build
+
+      # The server resolves @hiero-ledger/sdk to this checkout (file:..), so
+      # it serves the build from the step above.
+      - name: Start the TCK server
+        id: tck-server
+        working-directory: tck
+        run: |
+          npm install
+          nohup npm run start > "${RUNNER_TEMP}/tck-server.log" 2>&1 &
+          echo "pid=$!" >> "${GITHUB_OUTPUT}"
+
+      - name: Prepare Hiero Solo
+        id: solo
+        uses: hiero-ledger/hiero-solo-action@a1c5cce8445d50a9805da15d9e70be3c2f56d769 # 0.28.0
+        with:
+          installMirrorNode: true
+          soloVersion: v0.91.0
+          nodeVersion: ${{ env.NODE_VERSION }}
+          hieroVersion: v0.73.0
+          mirrorNodeVersion: v0.153.0
+          haproxyPort: 35211
+          # One mirror node URL, 127.0.0.1:38081, for gRPC, REST, Java REST
+          # and web3: the SDK uses it as is and the local-node preset points
+          # at it (#3590).
+          enableMirrorIngress: true
+          grpcProxyPort: 8080
+
+      # Same reasoning as the test job: 35211 is connected straight to the
+      # node's NodePort instead of the kubectl port-forward and haproxy chain
+      # that stopped answering in the hung runs.
+      - name: Connect the consensus node port directly
+        run: node .github/scripts/forward-consensus-port.mjs
+
+      # The TCK's own action waits for the server, runs the suite, writes the
+      # counts to the job summary, uploads the mochawesome report and fails
+      # last. Its network defaults are the old per-service Solo ports, so the
+      # inputs below point it at the consensus node on 35211 and every mirror
+      # node API at the ingress on 38081; the genesis operator 0.0.2 is its
+      # default. The commit pins the suite and the action together, so
+      # bump it on purpose, with a TCK release: pin the full commit SHA of the
+      # release tag and name the tag in the comment. A new TCK test for a
+      # feature the SDK does not have yet would otherwise turn this job red.
+      - name: Run the TCK
+        timeout-minutes: 20
+        uses: hiero-ledger/hiero-sdk-tck@03d5c71897c56bfa5fd6dc3643a9c49bc406462b # v0.14.1
+        with:
+          artifact-name: tck-compatibility
+          node-ip: 127.0.0.1:35211
+          mirror-network: 127.0.0.1:38081
+          mirror-node-rest-url: http://127.0.0.1:38081
+          mirror-node-rest-java-url: http://127.0.0.1:38081
+
+      - name: Show the TCK server log
+        if: failure()
+        run: cat "${RUNNER_TEMP}/tck-server.log" || true
+
+      - name: Upload the TCK server and port forward logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tck-compatibility-logs
+          path: |
+            ${{ runner.temp }}/tck-server.log
+            ${{ runner.temp }}/consensus-port-forward/
+          if-no-files-found: ignore
+
+      - name: Stop the TCK server
+        if: always()
+        run: |
+          if [ -n "${{ steps.tck-server.outputs.pid }}" ]; then
+            kill "${{ steps.tck-server.outputs.pid }}" 2>/dev/null || true
+          fi
+
+  solo:
+    # The job name is the status check context: "Build & Test / Solo
+    # Compatibility". It is not a required check yet: make it one (repository
+    # ruleset 650010) after two weeks without false failures (#4535).
+    name: Solo Compatibility
+    runs-on: hiero-client-sdk-linux-large
+    # Solo uses this SDK for account creation, key updates and node operations,
+    # but the other Solo jobs here run Solo with its own pinned SDK. This job
+    # installs a pinned Solo release with this commit's SDK, proto and
+    # cryptography packages forced in through npm overrides, fails unless Solo
+    # resolves exactly that SDK, and then has Solo deploy a network and manage
+    # an account. Gated on the build like the TCK job, so a change that does
+    # not build does not spend a Solo network.
+    needs:
+      - build
+    timeout-minutes: 60
+    env:
+      NODE_VERSION: "22"
+      # Pinned together: bump them on purpose. Solo 0.97.0 deploys CN v0.78.1
+      # and mirror node v0.164.2 by default; the flags below keep the older
+      # versions. Solo 0.97.0 is the first release whose health checks ping a
+      # real node account, so this SDK accepts them (hiero-ledger/solo#6224).
+      SOLO_VERSION: "0.97.0"
+      CONSENSUS_NODE_VERSION: "v0.77.2"
+      MIRROR_NODE_VERSION: "v0.163.0"
+      SOLO_DEPLOYMENT: one-shot
+      NO_COLOR: "1"
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install Task
+        uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
+        with:
+          version: 3.35.1
+
+      - name: Install PNPM
+        uses: step-security/action-setup@63a18b8579c91d195ffdbd11e1fdf0c2b9700865 # v6.1.1
+        with:
+          version: 9.15.5
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies and build SDK
+        run: task build
+
+      # pnpm pack turns the workspace:* dependencies into the versions in this
+      # checkout, so the SDK tarball asks for the proto and cryptography
+      # tarballs packed next to it, published or not. SOLO_HOME keeps Solo's
+      # tools, logs and diagnostics in one place for the artifact below.
+      - name: Pack the SDK
+        run: |
+          packs="${RUNNER_TEMP}/solo-compat/packs"
+          mkdir -p "${packs}" "${RUNNER_TEMP}/solo-compat/solo"
+          for dir in packages/proto packages/cryptography .; do
+            (cd "${dir}" && pnpm pack --pack-destination "${packs}")
+          done
+          ls -l "${packs}"
+          {
+            echo "SOLO_DIR=${RUNNER_TEMP}/solo-compat/solo"
+            echo "SOLO_HOME=${RUNNER_TEMP}/solo-compat/home"
+          } >> "${GITHUB_ENV}"
+          {
+            echo "${RUNNER_TEMP}/solo-compat/solo/node_modules/.bin"
+            echo "${RUNNER_TEMP}/solo-compat/home/bin"
+          } >> "${GITHUB_PATH}"
+
+      # Fails unless every copy of the SDK in Solo's tree is this commit's
+      # tarball and Solo's own require and import both resolve it. Writes the
+      # versions and the SDK identity to the job summary.
+      - name: Install Solo with this SDK
+        timeout-minutes: 10
+        run: node .github/scripts/solo-compat.mjs install "${RUNNER_TEMP}/solo-compat/packs"
+
+      # Creates the kind cluster and deploys a consensus node, a mirror node,
+      # the explorer and the relay. Consensus gRPC ends up on 127.0.0.1:35211
+      # and the mirror ingress on 127.0.0.1:38081. The runner is itself a
+      # Kubernetes pod, and without --namespace Solo takes the runner pod's
+      # namespace from the in-cluster context.
+      - name: Deploy the network with Solo
+        timeout-minutes: 30
+        run: |
+          solo one-shot single deploy --quiet-mode \
+            --namespace "${SOLO_DEPLOYMENT}" \
+            --consensus-node-version "${CONSENSUS_NODE_VERSION}" \
+            --mirror-node-version "${MIRROR_NODE_VERSION}"
+
+      - name: Create an account and update its key with Solo
+        timeout-minutes: 10
+        run: |
+          log="${RUNNER_TEMP}/solo-compat/account-create.log"
+          solo ledger account create --deployment "${SOLO_DEPLOYMENT}" --hbar-amount 100 | tee "${log}"
+          account_id=$(grep -m1 '"accountId"' "${log}" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+          if [ -z "${account_id}" ]; then
+            echo "::error::no account ID in the solo ledger account create output"
+            exit 1
+          fi
+          key=$(node .github/scripts/solo-compat.mjs new-key)
+          solo ledger account update --deployment "${SOLO_DEPLOYMENT}" --account-id "${account_id}" --ed25519-private-key "${key}"
+          {
+            echo "ACCOUNT_ID=${account_id}"
+            echo "ACCOUNT_KEY=${key}"
+          } >> "${GITHUB_ENV}"
+
+      # As the account, with the new key: checks the key, submits a transfer
+      # and a topic message, checks the receipts and finds both on the mirror
+      # node.
+      - name: Use the network with this SDK
+        timeout-minutes: 10
+        run: node .github/scripts/solo-compat.mjs check-network
+
+      - name: Collect diagnostics
+        if: failure()
+        continue-on-error: true
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -100 || true
+          timeout 600 solo deployment diagnostics all --deployment "${SOLO_DEPLOYMENT}" --quiet-mode || true
+
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: solo-compatibility-diagnostics
+          path: |
+            ${{ runner.temp }}/solo-compat/home/logs/
+            ${{ runner.temp }}/solo-compat/account-create.log
+            ${{ runner.temp }}/solo-compat/solo/package.json
+            ${{ runner.temp }}/solo-compat/solo/package-lock.json
+          if-no-files-found: ignore
+
+      # Runs after partial deployments too. kind delete is the backstop for a
+      # destroy that fails; solo-cluster is the cluster the one-shot creates.
+      - name: Destroy the network
+        if: always()
+        timeout-minutes: 10
+        run: |
+          if command -v solo >/dev/null; then
+            solo one-shot single destroy --deployment "${SOLO_DEPLOYMENT}" --quiet-mode || echo "::warning::solo one-shot single destroy failed"
+          fi
+          if command -v kind >/dev/null; then
+            kind delete cluster --name solo-cluster || true
+          fi

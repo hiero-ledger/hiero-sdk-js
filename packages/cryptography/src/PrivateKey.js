@@ -144,11 +144,9 @@ export default class PrivateKey extends Key {
 
         try {
             return new PrivateKey(Ed25519PrivateKey.fromBytes(data));
-        } catch (error) {
-            message =
-                error != null && /** @type {Error} */ (error).message != null
-                    ? /** @type {Error} */ (error).message
-                    : "";
+        } catch {
+            // Not an Ed25519 key, try ECDSA next. Only the ECDSA error is
+            // reported.
         }
 
         try {
@@ -198,7 +196,21 @@ export default class PrivateKey extends Key {
      * @returns {PrivateKey}
      */
     static fromStringECDSA(text) {
-        return PrivateKey.fromBytesECDSA(hex.decode(text));
+        if (typeof text !== "string") {
+            throw new BadKeyError(
+                `expected a hex-encoded ECDSA private key string, got ${typeof text}`,
+            );
+        }
+
+        try {
+            return PrivateKey.fromBytesECDSA(hex.decode(text));
+        } catch (error) {
+            if (error instanceof BadKeyError) {
+                throw error;
+            }
+
+            throw new BadKeyError(/** @type {Error} */ (error));
+        }
     }
 
     /**
@@ -207,7 +219,21 @@ export default class PrivateKey extends Key {
      * @returns {PrivateKey}
      */
     static fromStringED25519(text) {
-        return PrivateKey.fromBytesED25519(hex.decode(text));
+        if (typeof text !== "string") {
+            throw new BadKeyError(
+                `expected a hex-encoded ED25519 private key string, got ${typeof text}`,
+            );
+        }
+
+        try {
+            return PrivateKey.fromBytesED25519(hex.decode(text));
+        } catch (error) {
+            if (error instanceof BadKeyError) {
+                throw error;
+            }
+
+            throw new BadKeyError(/** @type {Error} */ (error));
+        }
     }
 
     /**
@@ -249,7 +275,7 @@ export default class PrivateKey extends Key {
                     ? CACHE.mnemonicFromString(mnemonic)
                     : mnemonic
             )
-                // eslint-disable-next-line deprecation/deprecation
+                // eslint-disable-next-line @typescript-eslint/no-deprecated
                 .toEd25519PrivateKey(passphrase)
         );
     }
@@ -416,7 +442,7 @@ export default class PrivateKey extends Key {
             }
         }
 
-        const siganture = this.sign(
+        const signature = this.sign(
             tx.bodyBytes != null ? tx.bodyBytes : new Uint8Array(),
         );
 
@@ -427,17 +453,17 @@ export default class PrivateKey extends Key {
 
         switch (this._type) {
             case "ED25519":
-                protoSignature.ed25519 = siganture;
+                protoSignature.ed25519 = signature;
                 break;
             case "secp256k1":
-                protoSignature.ECDSASecp256k1 = siganture;
+                protoSignature.ECDSASecp256k1 = signature;
                 break;
         }
 
         tx.sigMap.sigPair.push(protoSignature);
         transaction._signerPublicKeys.add(publicKeyHex);
 
-        return siganture;
+        return signature;
     }
 
     /**

@@ -35,15 +35,27 @@ describe("Mnemonic", function () {
     });
 
     it("should detect an invalid checksum", async function () {
-        const m = await Mnemonic.generate();
+        // Twelve times "abandon" has a wrong checksum: the last word must be
+        // "about" for these twelve words to be a valid mnemonic.
+        const words = Array(12).fill("abandon");
 
-        // swap words so the checksum will be invalid
-        m.words[m.words.length - 1] = m.words[0];
+        let error = null;
+        try {
+            await Mnemonic.fromWords(words);
+        } catch (err) {
+            error = err;
+        }
 
-        await Mnemonic.fromWords(m.words).catch((err) => {
-            expect(err).to.be.instanceOf(BadMnemonicError);
-            expect(err.reason).to.eql(BadMnemonicReason.ChecksumMismatch);
-        });
+        expect(error).to.be.instanceOf(BadMnemonicError);
+        expect(error.reason).to.eql(BadMnemonicReason.ChecksumMismatch);
+    });
+
+    it("should accept a mnemonic with a valid checksum", async function () {
+        const words = [...Array(11).fill("abandon"), "about"];
+
+        const mnemonic = await Mnemonic.fromWords(words);
+
+        expect(mnemonic.words).to.eql(words);
     });
 
     it("should produce the expected private key", async function () {

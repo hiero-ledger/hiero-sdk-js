@@ -6,6 +6,7 @@ import {
     Hbar,
 } from "../../src/exports.js";
 import IntegrationTestEnv, { Client } from "./client/NodeIntegrationTestEnv.js";
+import { executeWithThrottleRetry } from "./utils/Fixtures.js";
 
 describe("AccountId", function () {
     let client;
@@ -64,29 +65,29 @@ describe("AccountId", function () {
 
             // Create AccountId from EVM address
             const evmAddressAccount = AccountId.fromEvmAddress(
-                0,
-                0,
+                env.operatorId.shard,
+                env.operatorId.realm,
                 evmAddress,
             );
 
-            // Transfer 1 Hbar to the EVM address account to create it
-            const transferTx = await new TransferTransaction()
-                .addHbarTransfer(evmAddressAccount, new Hbar(1))
-                .addHbarTransfer(env.operatorId, new Hbar(-1))
-                .execute(env.client);
-
-            // Get the receipt to find the new account ID (include children to get the account creation receipt)
-            const receipt = await transferTx
-                .getReceiptQuery()
-                .setIncludeChildren(true)
-                .setValidateStatus(true)
-                .execute(env.client);
+            // Transfer 1 Hbar to the EVM address account to create it. Account
+            // auto-creation can be throttled at consensus while other tests
+            // create accounts, so retry the transfer on that status only.
+            const receipt = await executeWithThrottleRetry(env.client, () =>
+                new TransferTransaction()
+                    .addHbarTransfer(evmAddressAccount, new Hbar(1))
+                    .addHbarTransfer(env.operatorId, new Hbar(-1)),
+            );
 
             // The new account ID should be in the first child receipt
             const newAccountId = receipt.children[0].accountId;
 
             // Create another AccountId from the same EVM address for testing populateAccountNum
-            const idMirror = AccountId.fromEvmAddress(0, 0, evmAddress);
+            const idMirror = AccountId.fromEvmAddress(
+                env.operatorId.shard,
+                env.operatorId.realm,
+                evmAddress,
+            );
 
             // Wait a bit for the account to be available on mirror node
             await new Promise((resolve) => setTimeout(resolve, 5000));

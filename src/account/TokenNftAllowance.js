@@ -84,13 +84,14 @@ export default class TokenNftAllowance {
      * @returns {TokenNftAllowance}
      */
     static _fromProtobuf(allowance) {
-        const allSerials =
-            allowance.approvedForAll != null &&
-            allowance.approvedForAll.value == true;
+        if (allowance.tokenId == null) {
+            throw new Error("tokenId is required");
+        }
+
+        const approvedForAll = allowance.approvedForAll;
+        const allSerials = approvedForAll?.value == true;
         return new TokenNftAllowance({
-            tokenId: TokenId._fromProtobuf(
-                /** @type {HieroProto.proto.ITokenID} */ (allowance.tokenId),
-            ),
+            tokenId: TokenId._fromProtobuf(allowance.tokenId),
             spenderAccountId:
                 allowance.spender != null
                     ? AccountId._fromProtobuf(
@@ -107,13 +108,14 @@ export default class TokenNftAllowance {
                           ),
                       )
                     : null,
-            serialNumbers: allSerials
-                ? null
-                : allowance.serialNumbers != null
-                ? allowance.serialNumbers.map((serialNumber) =>
-                      Long.fromValue(serialNumber),
-                  )
-                : [],
+            serialNumbers:
+                approvedForAll != null
+                    ? null
+                    : allowance.serialNumbers != null
+                    ? allowance.serialNumbers.map((serialNumber) =>
+                          Long.fromValue(serialNumber),
+                      )
+                    : [],
             allSerials,
             delegatingSpender:
                 allowance.delegatingSpender != null

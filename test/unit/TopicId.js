@@ -1,4 +1,6 @@
 import TopicId from "../../src/topic/TopicId.js";
+import { Client } from "../../src/index.js";
+import BadEntityIdError from "../../src/BadEntityIdError.js";
 
 describe("TopicId", function () {
     describe("fromEvmAddress()", function () {
@@ -96,5 +98,61 @@ describe("TopicId", function () {
                 "00000000000000000000000000000000000004d2",
             );
         });
+    });
+
+    describe("fromString()", function () {
+        it("should parse valid entity IDs", function () {
+            expect(TopicId.fromString("0.0.123").toString()).to.equal(
+                "0.0.123",
+            );
+            expect(TopicId.fromString("123").toString()).to.equal("0.0.123");
+            expect(TopicId.fromString("1.2.3").toString()).to.equal("1.2.3");
+            expect(TopicId.fromString("0.0.0123").toString()).to.equal(
+                "0.0.123",
+            );
+            expect(TopicId.fromString("0.0.123-vfmkw").toString()).to.equal(
+                "0.0.123",
+            );
+        });
+
+        it("should throw when the entity number contains letters", function () {
+            for (const text of ["0.0.12ab34", "0.0.ff", "0.0.5a", "0.0.1e3"]) {
+                expect(() => TopicId.fromString(text)).to.throw(
+                    `failed to parse entity id: ${text}`,
+                );
+            }
+        });
+    });
+});
+
+describe("deprecated", function () {
+    let warn;
+    let testnet;
+    let mainnet;
+
+    beforeEach(function () {
+        warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        testnet = Client.forTestnet({ scheduleNetworkUpdate: false });
+        mainnet = Client.forMainnet({ scheduleNetworkUpdate: false });
+    });
+
+    afterEach(function () {
+        testnet.close();
+        mainnet.close();
+        vi.restoreAllMocks();
+    });
+
+    it("validate passes when the checksum matches the client's network", function () {
+        TopicId.fromString("0.0.123-esxsf").validate(testnet);
+
+        expect(warn).toHaveBeenCalledWith(
+            "Deprecated: Use `validateChecksum` instead",
+        );
+    });
+
+    it("validate throws BadEntityIdError when the checksum is for another network", function () {
+        expect(() =>
+            TopicId.fromString("0.0.123-esxsf").validate(mainnet),
+        ).to.throw(BadEntityIdError);
     });
 });

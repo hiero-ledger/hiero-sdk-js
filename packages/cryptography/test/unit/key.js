@@ -319,6 +319,88 @@ describe("PrivateKey", function () {
         );
     });
 
+    it("fromPem() rejects a 48-byte body that is not an ED25519 key", async function () {
+        // 48 bytes of 0x07: the length of an ED25519 PKCS#8 key, but not its prefix
+        await expect(PrivateKey.fromPem("BwcH".repeat(16))).rejects.toThrow(
+            BadKeyError,
+        );
+    });
+
+    it("fromPem() rejects an ED25519 body of the wrong length", async function () {
+        // the 48-byte key of `pemString` with 3 more bytes
+        await expect(
+            PrivateKey.fromPem(
+                "MC4CAQAwBQYDK2VwBCIEINtIS4KOZLLY8SzjwKDpOguMznrxu485yXcyOUSCU44QAAAA",
+            ),
+        ).rejects.toThrow("invalid ED25519 private key length: 51 bytes");
+    });
+
+    it("fromPem() rejects a body that is not base64", async function () {
+        await expect(PrivateKey.fromPem("hello")).rejects.toThrow(
+            "failed to decode PEM body as base64",
+        );
+    });
+
+    it("fromPem() rejects an EC PRIVATE KEY body that is not ASN.1", async function () {
+        // the body is 3 zero bytes
+        const label = "EC PRIVATE KEY";
+
+        await expect(
+            PrivateKey.fromPem(
+                `-----BEGIN ${label}-----\nAAAA\n-----END ${label}-----`,
+            ),
+        ).rejects.toThrow(
+            "invalid EC private key: expected a SEC1 ECPrivateKey",
+        );
+    });
+
+    it("fromPem() rejects an EC PRIVATE KEY body without a private key", async function () {
+        // the body is SEQUENCE { INTEGER 1 }, with no OCTET STRING
+        const label = "EC PRIVATE KEY";
+
+        await expect(
+            PrivateKey.fromPem(
+                `-----BEGIN ${label}-----\nMAMCAQE=\n-----END ${label}-----`,
+            ),
+        ).rejects.toThrow(
+            "invalid EC private key: expected a SEC1 ECPrivateKey",
+        );
+    });
+
+    it("fromPem() rejects an EC PRIVATE KEY with a private key that is not 32 bytes", async function () {
+        // SEC1 ECPrivateKey with a 31-byte private key and the secp256k1 parameters
+        const label = "EC PRIVATE KEY";
+
+        await expect(
+            PrivateKey.fromPem(
+                `-----BEGIN ${label}-----\n` +
+                    "MC0CAQEEHwEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQGgBwYFK4EEAAo=\n" +
+                    `-----END ${label}-----`,
+            ),
+        ).rejects.toThrow(
+            "invalid EC private key: expected a SEC1 ECPrivateKey",
+        );
+    });
+
+    it("fromPem() rejects an EC PRIVATE KEY whose private key is out of range", async function () {
+        // SEC1 ECPrivateKey with a private key of 0 and the secp256k1 parameters
+        const label = "EC PRIVATE KEY";
+
+        await expect(
+            PrivateKey.fromPem(
+                `-----BEGIN ${label}-----\n` +
+                    "MC4CAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAcGBSuBBAAK\n" +
+                    `-----END ${label}-----`,
+            ),
+        ).rejects.toThrow(BadKeyError);
+    });
+
+    it("fromPem() reads a key with CRLF line endings", async function () {
+        const key = await PrivateKey.fromPem(pemString.replace(/\n/g, "\r\n"));
+
+        expect(key.toStringDer()).to.equal(privKeyStr);
+    });
+
     it("PublicKey.fromString() should work", async function () {
         let err = false;
 
@@ -329,5 +411,158 @@ describe("PrivateKey", function () {
         }
 
         expect(err).to.be.false;
+    });
+
+    it("fromStringECDSA reports expected vs actual length for an EVM address", function () {
+        const evmAddress = "0x0000000000000000000000000000000000000001";
+
+        expect(() => PrivateKey.fromStringECDSA(evmAddress)).to.throw(
+            BadKeyError,
+            /expected a 32-byte ECDSA private key \(or ECDSA DER encoding\), got 20 bytes/,
+        );
+    });
+
+    it("fromStringECDSA rejects non-string input", function () {
+        expect(() =>
+            PrivateKey.fromStringECDSA(/** @type {any} */ ({})),
+        ).to.throw(
+            BadKeyError,
+            /expected a hex-encoded ECDSA private key string, got object/,
+        );
+    });
+
+    it("fromStringED25519 reports expected vs actual length", function () {
+        expect(() => PrivateKey.fromStringED25519("aabbccddeeff")).to.throw(
+            BadKeyError,
+            /expected a 32- or 64-byte ED25519 private key \(or 48-byte DER\), got 6 bytes/,
+        );
+    });
+
+    it("fromStringECDSA rejects ED25519 DER and raw+pub keys", function () {
+        const ed25519Der =
+            "302e020100300506032b657004220420db484b828e64b2d8f12ce3c0a0e93a0b8cce7af1bb8f39c97732394482538e10";
+        const ed25519RawPlusPub =
+            "db484b828e64b2d8f12ce3c0a0e93a0b8cce7af1bb8f39c97732394482538e10e0c8ec2758a5879ffac226a13c0c516b799e72e35141a0dd828f94d37988a4b7";
+        const junk40 = "aa".repeat(40);
+
+        expect(() => PrivateKey.fromStringECDSA(ed25519Der)).to.throw(
+            BadKeyError,
+            /invalid DER encoding for ECDSA private key/,
+        );
+        expect(() => PrivateKey.fromStringECDSA(ed25519RawPlusPub)).to.throw(
+            BadKeyError,
+            /invalid DER encoding for ECDSA private key/,
+        );
+        expect(() => PrivateKey.fromStringECDSA(junk40)).to.throw(
+            BadKeyError,
+            /invalid DER encoding for ECDSA private key/,
+        );
+    });
+
+    it("generateED25519Async() returns a new ED25519 key", async function () {
+        const key = await PrivateKey.generateED25519Async();
+        const other = await PrivateKey.generateED25519Async();
+
+        expect(key._type).to.equal("ED25519");
+        expect(key.toStringRaw()).to.not.equal(other.toStringRaw());
+    });
+
+    it("generateECDSAAsync() returns a new ECDSA key", async function () {
+        const key = await PrivateKey.generateECDSAAsync();
+        const other = await PrivateKey.generateECDSAAsync();
+
+        expect(key._type).to.equal("secp256k1");
+        expect(key.toStringRaw()).to.not.equal(other.toStringRaw());
+    });
+
+    it("generateAsync() returns a new ED25519 key", async function () {
+        const key = await PrivateKey.generateAsync();
+
+        expect(key._type).to.equal("ED25519");
+    });
+
+    it("isDerivable() returns false for a key read from a string", function () {
+        const key = PrivateKey.fromStringED25519(
+            PrivateKey.generateED25519().toStringRaw(),
+        );
+
+        expect(key.isDerivable()).to.be.false;
+        expect(key._chainCode).to.be.null;
+    });
+
+    it("isDerivable() returns false for a generated ECDSA key", function () {
+        expect(PrivateKey.generateECDSA().isDerivable()).to.be.false;
+    });
+
+    it("isDerivable() returns true for a generated ED25519 key", function () {
+        // Ed25519PrivateKey.generate() also creates a random chain code.
+        const key = PrivateKey.generateED25519();
+
+        expect(key.isDerivable()).to.be.true;
+        expect(key._chainCode).to.have.length(32);
+    });
+
+    it("isDerivable() returns true for a key from a mnemonic", async function () {
+        const mnemonic = await Mnemonic.fromString(
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        );
+        const key = await mnemonic.toStandardEd25519PrivateKey("", 0);
+
+        expect(key.isDerivable()).to.be.true;
+        expect(key._chainCode).to.have.length(32);
+    });
+
+    describe("getRecoveryId()", function () {
+        const signingKey = PrivateKey.fromStringECDSA(
+            "8776c6b831a1b61ac10dac0304a2843de4716f54b1919bb91a2685d0fe3f3048",
+        );
+        const ecdsaSignature = signingKey.sign(message);
+        it("should return recovery ID for the signing key", function () {
+            const r = ecdsaSignature.slice(0, 32);
+            const s = ecdsaSignature.slice(32, 64);
+            const recoveryId = signingKey.getRecoveryId(r, s, message);
+
+            expect(recoveryId).to.equal(1);
+        });
+
+        it("should reject ED25519 key", function () {
+            const r = signature.slice(0, 32);
+            const s = signature.slice(32, 64);
+
+            expect(() => privateKey.getRecoveryId(r, s, message)).to.throw(
+                "Invalid key type, must be ECDSA secp256k1.",
+            );
+        });
+
+        it("should reject an r component shorter than 32 bytes", function () {
+            const r = ecdsaSignature.slice(0, 31);
+            const s = ecdsaSignature.slice(32, 64);
+
+            expect(() => signingKey.getRecoveryId(r, s, message)).to.throw(
+                "Invalid signature components.",
+            );
+        });
+
+        it("should reject an s component shorter than 32 bytes", function () {
+            const r = ecdsaSignature.slice(0, 32);
+            const s = ecdsaSignature.slice(32, 63);
+
+            expect(() => signingKey.getRecoveryId(r, s, message)).to.throw(
+                "Invalid signature components.",
+            );
+        });
+
+        it("should throw when another ECDSA key signed the message", function () {
+            const otherKey = PrivateKey.fromStringECDSA(
+                "4c6c731ed7123a213eaf37dd72f19220b7005d243cfd52d080708ec5fe032b36",
+            );
+
+            const r = ecdsaSignature.slice(0, 32);
+            const s = ecdsaSignature.slice(32, 64);
+
+            expect(() => otherKey.getRecoveryId(r, s, message)).to.throw(
+                "Unexpected error: could not construct a recoverable key.",
+            );
+        });
     });
 });

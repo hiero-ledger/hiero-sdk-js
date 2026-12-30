@@ -1,5 +1,6 @@
 import {
     AccountId,
+    Client,
     Hbar,
     NodeCreateTransaction,
     PrivateKey,
@@ -7,10 +8,11 @@ import {
     Timestamp,
     TransactionId,
 } from "../../../src/index.js";
+import BadEntityIdError from "../../../src/BadEntityIdError.js";
 
 describe("NodeCreateTransaction", function () {
     // setting these variables outside of the beforeEach function to avoid
-    // as there is a lint setting that doesnt allow function calls
+    // as there is a lint setting that doesn't allow function calls
     // in the describe block
     let tx,
         accountId,
@@ -50,7 +52,7 @@ describe("NodeCreateTransaction", function () {
             .setAccountId(accountId)
             .setDescription(DESCRIPTION)
             .setGossipCaCertificate(gossipCaCertificate)
-            .setCertificateHash(gossipCaCertificate) // TODO: change this vlaue to a proper one
+            .setCertificateHash(gossipCaCertificate) // TODO: change this value to a proper one
             .setAdminKey(TEST_ADMIN_KEY)
             .setServiceEndpoints(serviceEndpoints)
             .setGossipEndpoints(gossipEndpoints)
@@ -121,8 +123,9 @@ describe("NodeCreateTransaction", function () {
 
     it("should add associated registered node", function () {
         const tx = new NodeCreateTransaction().addAssociatedRegisteredNode(303);
-        expect(tx.associatedRegisteredNodes.map((id) => id.toString())).to.deep
-            .equal(["303"]);
+        expect(
+            tx.associatedRegisteredNodes.map((id) => id.toString()),
+        ).to.deep.equal(["303"]);
     });
 
     it("should change account id", function () {
@@ -131,7 +134,7 @@ describe("NodeCreateTransaction", function () {
         expect(tx.accountId.toString()).to.equal(newAccountId.toString());
     });
 
-    it("should not change accound id if frozen", function () {
+    it("should not change account id if frozen", function () {
         const newAccountId = AccountId.fromString("0.4.20");
         tx.freeze();
         let err = false;
@@ -300,5 +303,365 @@ describe("NodeCreateTransaction", function () {
     it("should not set grpc proxy endpoint if not set explicitly", function () {
         const tx = new NodeCreateTransaction();
         expect(tx.grpcWebProxyEndpoint).to.equal(null);
+    });
+
+    it("should add a gossip endpoint to a new transaction", function () {
+        const tx = new NodeCreateTransaction();
+        const endpoint = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 1),
+        );
+
+        tx.addGossipEndpoint(endpoint);
+
+        expect(tx.gossipEndpoints).to.deep.equal([endpoint]);
+        expect(tx.serviceEndpoints).to.equal(null);
+    });
+
+    it("should add multiple gossip endpoints to a new transaction", function () {
+        const tx = new NodeCreateTransaction();
+        const endpoint1 = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 1),
+        );
+        const endpoint2 = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 2),
+        );
+
+        tx.addGossipEndpoint(endpoint1).addGossipEndpoint(endpoint2);
+
+        expect(tx.gossipEndpoints).to.deep.equal([endpoint1, endpoint2]);
+    });
+
+    it("should add a service endpoint to a new transaction", function () {
+        const tx = new NodeCreateTransaction();
+        const endpoint = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 1),
+        );
+
+        tx.addServiceEndpoint(endpoint);
+
+        expect(tx.serviceEndpoints).to.deep.equal([endpoint]);
+        expect(tx.gossipEndpoints).to.equal(null);
+    });
+
+    it("should add multiple service endpoints to a new transaction", function () {
+        const tx = new NodeCreateTransaction();
+        const endpoint1 = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 1),
+        );
+        const endpoint2 = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 2),
+        );
+
+        tx.addServiceEndpoint(endpoint1).addServiceEndpoint(endpoint2);
+
+        expect(tx.serviceEndpoints).to.deep.equal([endpoint1, endpoint2]);
+    });
+
+    it("should convert gossip endpoints from and to bytes when added", function () {
+        const tx = new NodeCreateTransaction()
+            .setNodeAccountIds(nodeAccountIds)
+            .setTransactionId(
+                TransactionId.withValidStart(nodeAccountIds[0], VALID_START),
+            )
+            .setAccountId(accountId)
+            .addGossipEndpoint(
+                new ServiceEndpoint().setIpAddressV4(
+                    Uint8Array.of(127, 0, 0, 1),
+                ),
+            );
+
+        const tx2 = NodeCreateTransaction.fromBytes(tx.toBytes());
+
+        expect(tx.gossipEndpoints[0].toString()).to.equal(
+            tx2.gossipEndpoints[0].toString(),
+        );
+        expect(tx2.gossipEndpoints.length).to.equal(1);
+        expect(tx2.serviceEndpoints).to.deep.equal([]);
+    });
+
+    it("should convert service endpoints from and to bytes when added", function () {
+        const tx = new NodeCreateTransaction()
+            .setNodeAccountIds(nodeAccountIds)
+            .setTransactionId(
+                TransactionId.withValidStart(nodeAccountIds[0], VALID_START),
+            )
+            .setAccountId(accountId)
+            .addServiceEndpoint(
+                new ServiceEndpoint().setIpAddressV4(
+                    Uint8Array.of(127, 0, 0, 1),
+                ),
+            );
+
+        const tx2 = NodeCreateTransaction.fromBytes(tx.toBytes());
+
+        expect(tx.serviceEndpoints[0].toString()).to.equal(
+            tx2.serviceEndpoints[0].toString(),
+        );
+        expect(tx2.serviceEndpoints.length).to.equal(1);
+        expect(tx2.gossipEndpoints).to.deep.equal([]);
+    });
+
+    it("should not change gossip endpoints if frozen", function () {
+        const tx = new NodeCreateTransaction()
+            .setNodeAccountIds(nodeAccountIds)
+            .setTransactionId(
+                TransactionId.withValidStart(nodeAccountIds[0], VALID_START),
+            )
+            .setAccountId(accountId);
+
+        const endpoint = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 1),
+        );
+
+        tx.freeze();
+
+        let err = false;
+        try {
+            tx.addGossipEndpoint(endpoint);
+        } catch (error) {
+            err = error.toString().includes(IMMUTABLE_ERROR);
+        }
+
+        expect(err).to.be.true;
+        expect(tx.gossipEndpoints).to.equal(null);
+    });
+
+    it("should not change service endpoints if frozen", function () {
+        const tx = new NodeCreateTransaction()
+            .setNodeAccountIds(nodeAccountIds)
+            .setTransactionId(
+                TransactionId.withValidStart(nodeAccountIds[0], VALID_START),
+            )
+            .setAccountId(accountId);
+
+        const endpoint = new ServiceEndpoint().setIpAddressV4(
+            Uint8Array.of(127, 0, 0, 1),
+        );
+
+        tx.freeze();
+
+        let err = false;
+        try {
+            tx.addServiceEndpoint(endpoint);
+        } catch (error) {
+            err = error.toString().includes(IMMUTABLE_ERROR);
+        }
+
+        expect(err).to.be.true;
+        expect(tx.serviceEndpoints).to.equal(null);
+    });
+
+    it("should throw when adding more than 10 gossip endpoints", function () {
+        const tx = new NodeCreateTransaction();
+
+        for (let i = 0; i < 10; i++) {
+            tx.addGossipEndpoint(
+                new ServiceEndpoint().setIpAddressV4(Uint8Array.of(i, 0, 0, 1)),
+            );
+        }
+
+        expect(() => {
+            tx.addGossipEndpoint(
+                new ServiceEndpoint().setIpAddressV4(
+                    Uint8Array.of(127, 0, 0, 1),
+                ),
+            );
+        }).to.throw(
+            "GossipEndpoints list must not contain more than 10 entries.",
+        );
+    });
+
+    it("should throw when adding more than 8 service endpoints", function () {
+        const tx = new NodeCreateTransaction();
+
+        for (let i = 0; i < 8; i++) {
+            tx.addServiceEndpoint(
+                new ServiceEndpoint().setIpAddressV4(Uint8Array.of(i, 0, 0, 1)),
+            );
+        }
+
+        expect(() => {
+            tx.addServiceEndpoint(
+                new ServiceEndpoint().setIpAddressV4(
+                    Uint8Array.of(127, 0, 0, 1),
+                ),
+            );
+        }).to.throw(
+            "ServiceEndpoints list must not contain more than 8 entries.",
+        );
+    });
+
+    describe("validation", function () {
+        /**
+         * @param {number} count
+         * @returns {ServiceEndpoint[]}
+         */
+        function endpoints(count) {
+            return Array.from({ length: count }, (_, i) =>
+                new ServiceEndpoint().setIpAddressV4(
+                    Uint8Array.of(10, 0, 0, i),
+                ),
+            );
+        }
+
+        it("setDescription() throws for more than 100 characters", function () {
+            expect(() =>
+                new NodeCreateTransaction().setDescription("a".repeat(101)),
+            ).to.throw("Description must be at most 100 characters.");
+        });
+
+        it("setGossipEndpoints() throws for an empty list", function () {
+            expect(() =>
+                new NodeCreateTransaction().setGossipEndpoints([]),
+            ).to.throw("GossipEndpoints list must not be empty.");
+        });
+
+        it("setGossipEndpoints() throws for more than 10 endpoints", function () {
+            expect(() =>
+                new NodeCreateTransaction().setGossipEndpoints(endpoints(11)),
+            ).to.throw(
+                "GossipEndpoints list must not contain more than 10 entries.",
+            );
+        });
+
+        it("setServiceEndpoints() throws for an empty list", function () {
+            expect(() =>
+                new NodeCreateTransaction().setServiceEndpoints([]),
+            ).to.throw("ServiceEndpoints list must not be empty.");
+        });
+
+        it("setServiceEndpoints() throws for more than 8 endpoints", function () {
+            expect(() =>
+                new NodeCreateTransaction().setServiceEndpoints(endpoints(9)),
+            ).to.throw(
+                "ServiceEndpoints list must not contain more than 8 entries.",
+            );
+        });
+
+        it("setGossipCaCertificate() throws for empty bytes", function () {
+            expect(() =>
+                new NodeCreateTransaction().setGossipCaCertificate(
+                    new Uint8Array(),
+                ),
+            ).to.throw("GossipCaCertificate must not be empty.");
+        });
+
+        it("setAssociatedRegisteredNodes() throws for a negative ID", function () {
+            expect(() =>
+                new NodeCreateTransaction().setAssociatedRegisteredNodes([-1]),
+            ).to.throw(
+                "NodeCreateTransaction: associated registered node IDs must be positive.",
+            );
+        });
+    });
+
+    describe("_execute", function () {
+        it("should call addressBook.createNode() with the request", async function () {
+            const request = {};
+            const response = {};
+            const calls = [];
+            const channel = {
+                addressBook: {
+                    createNode: (arg) => {
+                        calls.push(arg);
+                        return Promise.resolve(response);
+                    },
+                },
+            };
+
+            expect(
+                await new NodeCreateTransaction()._execute(channel, request),
+            ).to.equal(response);
+            expect(calls).to.deep.equal([request]);
+            expect(calls[0]).to.equal(request);
+        });
+    });
+
+    describe("_getTransactionDataCase", function () {
+        it("should return nodeCreate", function () {
+            expect(
+                new NodeCreateTransaction()._getTransactionDataCase(),
+            ).to.equal("nodeCreate");
+        });
+    });
+
+    describe("_getLogId", function () {
+        it("should include the class name and valid start", function () {
+            const transaction = new NodeCreateTransaction()
+                .setNodeAccountIds([new AccountId(0, 0, 3)])
+                .setTransactionId(
+                    TransactionId.withValidStart(
+                        new AccountId(0, 0, 1001),
+                        VALID_START,
+                    ),
+                )
+                .freeze();
+
+            expect(transaction._getLogId()).to.equal(
+                `NodeCreateTransaction:${VALID_START.toString()}`,
+            );
+        });
+    });
+
+    describe("_validateChecksums", function () {
+        const TransactionType = NodeCreateTransaction;
+        const field = "_accountId";
+
+        it("passes the client to the ID validator", function () {
+            const client = {};
+            const clients = [];
+            const transaction = new TransactionType();
+            transaction[field] = {
+                validateChecksum: (value) => clients.push(value),
+            };
+
+            transaction._validateChecksums(client);
+
+            expect(clients).to.have.lengthOf(1);
+            expect(clients[0]).to.equal(client);
+        });
+
+        it("skips an unset ID", function () {
+            expect(() =>
+                new TransactionType()._validateChecksums({}),
+            ).to.not.throw();
+        });
+    });
+
+    describe("_beforeExecute account ID checksum validation", function () {
+        let client;
+        let transaction;
+
+        beforeEach(function () {
+            client = Client.forTestnet({
+                scheduleNetworkUpdate: false,
+            }).setOperator("0.0.1001", PrivateKey.generateED25519());
+
+            transaction = new NodeCreateTransaction()
+                .setAccountId("0.0.123-vfmkw")
+                .setNodeAccountIds([new AccountId(0, 0, 3)]);
+        });
+
+        afterEach(function () {
+            client.close();
+        });
+
+        it("rejects a mainnet account string when validation is enabled", async function () {
+            client.setAutoValidateChecksums(true);
+
+            expect(transaction.accountId.checksum).to.equal("vfmkw");
+            await expect(transaction._beforeExecute(client)).rejects.toThrow(
+                BadEntityIdError,
+            );
+        });
+
+        it("accepts a mainnet account string when validation is disabled", async function () {
+            client.setAutoValidateChecksums(false);
+
+            expect(transaction.accountId.checksum).to.equal("vfmkw");
+            await expect(
+                transaction._beforeExecute(client),
+            ).resolves.toBeUndefined();
+        });
     });
 });

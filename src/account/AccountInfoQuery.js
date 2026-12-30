@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import Query, { QUERY_REGISTRY } from "../query/Query.js";
+import Query from "../query/Query.js";
 import AccountId from "./AccountId.js";
 import AccountInfo from "./AccountInfo.js";
 
@@ -133,15 +133,9 @@ export default class AccountInfoQuery extends Query {
      * @override
      * @internal
      * @param {HieroProto.proto.IResponse} response
-     * @param {AccountId} _nodeAccountId
-     * @param {HieroProto.proto.IQuery} _request
      * @returns {Promise<AccountInfo>}
      */
-    _mapResponse(response, _nodeAccountId, _request) {
-        // Removed unused parameters
-        // void _nodeAccountId;
-        // void _request;
-
+    _mapResponse(response) {
         const info = /** @type {HieroProto.proto.ICryptoGetInfoResponse} */ (
             response.cryptoGetInfo
         );
@@ -185,9 +179,3 @@ export default class AccountInfoQuery extends Query {
         return `AccountInfoQuery:${timestamp.toString()}`;
     }
 }
-
-QUERY_REGISTRY.set(
-    "cryptoGetInfo",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    AccountInfoQuery._fromProtobuf,
-);

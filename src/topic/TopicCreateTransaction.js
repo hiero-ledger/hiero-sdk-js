@@ -4,7 +4,6 @@ import AccountId from "../account/AccountId.js";
 import CustomFixedFee from "../token/CustomFixedFee.js";
 import Transaction, {
     DEFAULT_AUTO_RENEW_PERIOD,
-    TRANSACTION_REGISTRY,
 } from "../transaction/Transaction.js";
 import Duration from "../Duration.js";
 import Key from "../Key.js";
@@ -461,7 +460,7 @@ export default class TopicCreateTransaction extends Transaction {
      * are on version 0.60.
      *
      * @override
-     * @param {?import("../client/Client.js").default<Channel, *>} client
+     * @param {?import("../client/Client.js").default<Channel, MirrorChannel>} client
      * @returns {this}
      */
     /*
@@ -477,7 +476,7 @@ export default class TopicCreateTransaction extends Transaction {
 
     /**
      * @override
-     * @param {?import("../client/Client.js").default<Channel, *>} client
+     * @param {?import("../client/Client.js").default<Channel, MirrorChannel>} client
      * @returns {this}
      */
     freezeWith(client) {
@@ -551,9 +550,3 @@ export default class TopicCreateTransaction extends Transaction {
         return `TopicCreateTransaction:${timestamp.toString()}`;
     }
 }
-
-TRANSACTION_REGISTRY.set(
-    "consensusCreateTopic",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    TopicCreateTransaction._fromProtobuf,
-);

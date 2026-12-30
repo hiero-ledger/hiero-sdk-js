@@ -37,6 +37,8 @@ import * as hex from "../encoding/hex.js";
  * @property {TransactionReceiptJSON[]} children
  * @property {?string} registeredNodeId
  * @property {?string} nodeId
+ * @property {?string} topicRunningHashVersion
+ * @property {?string} blockNumber
  */
 
 /**
@@ -65,6 +67,8 @@ export default class TransactionReceipt {
      * @param {TransactionReceipt[]} props.children
      * @param {?Long} props.registeredNodeId
      * @param {?Long} props.nodeId
+     * @param {?Long} [props.topicRunningHashVersion]
+     * @param {?Long} [props.blockNumber]
      */
     constructor(props) {
         /**
@@ -184,6 +188,22 @@ export default class TransactionReceipt {
          */
         this.nodeId = props.nodeId;
 
+        /**
+         * The version of the inputs used to compute `topicRunningHash`, in the
+         * receipt of a `ConsensusSubmitMessage`.
+         *
+         * @readonly
+         */
+        this.topicRunningHashVersion = props.topicRunningHashVersion ?? null;
+
+        /**
+         * The number of the block that contains this transaction, when the
+         * network reports it.
+         *
+         * @readonly
+         */
+        this.blockNumber = props.blockNumber ?? null;
+
         Object.freeze(this);
     }
 
@@ -256,6 +276,11 @@ export default class TransactionReceipt {
                 newTotalSupply: this.totalSupply,
                 registeredNodeId: this.registeredNodeId,
                 nodeId: this.nodeId,
+                topicRunningHashVersion: this.topicRunningHashVersion,
+                blockNumber:
+                    this.blockNumber != null
+                        ? { value: this.blockNumber }
+                        : null,
             },
         };
     }
@@ -375,6 +400,16 @@ export default class TransactionReceipt {
                     ? Long.fromValue(receipt.registeredNodeId)
                     : null,
             nodeId: receipt.nodeId != null ? receipt.nodeId : null,
+            topicRunningHashVersion:
+                receipt.topicRunningHashVersion == null
+                    ? null
+                    : Long.fromString(
+                          receipt.topicRunningHashVersion.toString(),
+                      ),
+            blockNumber:
+                receipt.blockNumber != null && receipt.blockNumber.value != null
+                    ? Long.fromValue(receipt.blockNumber.value)
+                    : null,
         });
     }
 
@@ -424,6 +459,9 @@ export default class TransactionReceipt {
             children: this.children.map((receipt) => receipt.toJSON()),
             registeredNodeId: this.registeredNodeId?.toString() || null,
             nodeId: this.nodeId?.toString() || null,
+            topicRunningHashVersion:
+                this.topicRunningHashVersion?.toString() || null,
+            blockNumber: this.blockNumber?.toString() || null,
         };
     }
 

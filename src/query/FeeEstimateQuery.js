@@ -222,7 +222,9 @@ export default class FeeEstimateQuery {
         const txObj = this._transaction;
 
         // Per HIP-1261: auto-freeze if not already frozen.
-        txObj.freezeWith(client);
+        if (!txObj.isFrozen()) {
+            txObj.freezeWith(client);
+        }
         txObj._buildAllTransactions();
 
         const rowLength = txObj._nodeAccountIds.length || 1;
@@ -234,9 +236,6 @@ export default class FeeEstimateQuery {
         let http;
         try {
             http = client._mirrorNodeHttpClient({
-                // `/network/fees` is served by the mirror node's Java REST
-                // API, a different port on a local network.
-                family: "rest-java",
                 totalDeadline: requestTimeout,
             });
         } catch (error) {

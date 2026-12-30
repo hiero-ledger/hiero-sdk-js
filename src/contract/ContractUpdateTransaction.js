@@ -3,14 +3,13 @@
 import AccountId from "../account/AccountId.js";
 import ContractId from "./ContractId.js";
 import FileId from "../file/FileId.js";
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 import Duration from "../Duration.js";
 import Timestamp from "../Timestamp.js";
 import Key from "../Key.js";
 import Long from "long";
 import * as Proto from "@hiero-ledger/proto";
+import HookCreationDetails from "../hooks/HookCreationDetails.js";
 
 /**
  * @namespace proto
@@ -157,7 +156,7 @@ export default class ContractUpdateTransaction extends Transaction {
         }
 
         if (props.proxyAccountId != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setProxyAccountId(props.proxyAccountId);
         }
 
@@ -235,12 +234,8 @@ export default class ContractUpdateTransaction extends Transaction {
         }
 
         let contractMemo = undefined;
-        if (
-            update.memoWrapper != null &&
-            Object.hasOwn(update.memoWrapper, "value") &&
-            update.memoWrapper.value != null
-        ) {
-            contractMemo = update.memoWrapper.value;
+        if (update.memoWrapper != null) {
+            contractMemo = update.memoWrapper.value ?? "";
         }
 
         let maxAutomaticTokenAssociations = undefined;
@@ -252,59 +247,70 @@ export default class ContractUpdateTransaction extends Transaction {
                 update.maxAutomaticTokenAssociations.value;
         }
 
+        const transaction = new ContractUpdateTransaction({
+            contractId:
+                update.contractID != null
+                    ? ContractId._fromProtobuf(
+                          /** @type {HieroProto.proto.IContractID} */ (
+                              update.contractID
+                          ),
+                      )
+                    : undefined,
+            bytecodeFileId:
+                update.fileID != null
+                    ? FileId._fromProtobuf(
+                          /** @type {HieroProto.proto.IFileID} */ (
+                              update.fileID
+                          ),
+                      )
+                    : undefined,
+            expirationTime:
+                update.expirationTime != null
+                    ? Timestamp._fromProtobuf(update.expirationTime)
+                    : undefined,
+            adminKey:
+                update.adminKey != null
+                    ? Key._fromProtobufKey(update.adminKey)
+                    : undefined,
+            proxyAccountId:
+                update.proxyAccountID != null
+                    ? AccountId._fromProtobuf(
+                          /** @type {HieroProto.proto.IAccountID} */ (
+                              update.proxyAccountID
+                          ),
+                      )
+                    : undefined,
+            autoRenewPeriod,
+            contractMemo,
+            maxAutomaticTokenAssociations,
+            stakedAccountId:
+                update.stakedAccountId != null
+                    ? AccountId._fromProtobuf(update.stakedAccountId)
+                    : undefined,
+            stakedNodeId:
+                update.stakedNodeId != null ? update.stakedNodeId : undefined,
+            declineStakingReward:
+                update.declineReward != null
+                    ? update.declineReward.value ?? false
+                    : undefined,
+            autoRenewAccountId:
+                update.autoRenewAccountId != null
+                    ? AccountId._fromProtobuf(update.autoRenewAccountId)
+                    : undefined,
+        });
+
+        if (update.hookCreationDetails != null) {
+            transaction._hooksToBeCreated = update.hookCreationDetails.map(
+                (hook) => HookCreationDetails._fromProtobuf(hook),
+            );
+        }
+
+        if (update.hookIdsToDelete != null) {
+            transaction._hooksToBeDeleted = update.hookIdsToDelete;
+        }
+
         return Transaction._fromProtobufTransactions(
-            new ContractUpdateTransaction({
-                contractId:
-                    update.contractID != null
-                        ? ContractId._fromProtobuf(
-                              /** @type {HieroProto.proto.IContractID} */ (
-                                  update.contractID
-                              ),
-                          )
-                        : undefined,
-                bytecodeFileId:
-                    update.fileID != null
-                        ? FileId._fromProtobuf(
-                              /** @type {HieroProto.proto.IFileID} */ (
-                                  update.fileID
-                              ),
-                          )
-                        : undefined,
-                expirationTime:
-                    update.expirationTime != null
-                        ? Timestamp._fromProtobuf(update.expirationTime)
-                        : undefined,
-                adminKey:
-                    update.adminKey != null
-                        ? Key._fromProtobufKey(update.adminKey)
-                        : undefined,
-                proxyAccountId:
-                    update.proxyAccountID != null
-                        ? AccountId._fromProtobuf(
-                              /** @type {HieroProto.proto.IAccountID} */ (
-                                  update.proxyAccountID
-                              ),
-                          )
-                        : undefined,
-                autoRenewPeriod,
-                contractMemo,
-                maxAutomaticTokenAssociations,
-                stakedAccountId:
-                    update.stakedAccountId != null
-                        ? AccountId._fromProtobuf(update.stakedAccountId)
-                        : undefined,
-                stakedNodeId:
-                    update.stakedNodeId != null
-                        ? update.stakedNodeId
-                        : undefined,
-                declineStakingReward:
-                    update.declineReward != null &&
-                    Boolean(update.declineReward) == true,
-                autoRenewAccountId:
-                    update.autoRenewAccountId != null
-                        ? AccountId._fromProtobuf(update.autoRenewAccountId)
-                        : undefined,
-            }),
+            transaction,
             transactions,
             signedTransactions,
             transactionIds,
@@ -466,7 +472,7 @@ export default class ContractUpdateTransaction extends Transaction {
      */
     clearContractMemo() {
         this._requireNotFrozen();
-        this._contractMemo = null;
+        this._contractMemo = "";
 
         return this;
     }
@@ -741,9 +747,3 @@ export default class ContractUpdateTransaction extends Transaction {
         return `ContractUpdateTransaction:${timestamp.toString()}`;
     }
 }
-
-TRANSACTION_REGISTRY.set(
-    "contractUpdateInstance",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    ContractUpdateTransaction._fromProtobuf,
-);

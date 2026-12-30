@@ -1,12 +1,11 @@
 import HookId from "../hooks/HookId.js";
 import { EvmHookStorageUpdate } from "../hooks/EvmHookStorageUpdate.js";
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
- * @typedef {import("../client/Client.js").default<*, *>} Client
+ * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
+ * @typedef {import("../client/Client.js").default<Channel, MirrorChannel>} Client
  * @typedef {import("../Timestamp.js").default} Timestamp
  * @typedef {import("../transaction/TransactionId.js").default} TransactionId
  */
@@ -175,11 +174,5 @@ class HookStoreTransaction extends Transaction {
         );
     }
 }
-
-TRANSACTION_REGISTRY.set(
-    "hookStore",
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    HookStoreTransaction._fromProtobuf,
-);
 
 export default HookStoreTransaction;

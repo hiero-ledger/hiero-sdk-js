@@ -55,7 +55,7 @@ const NODE_ACCOUNT_BATCH_ID = new AccountId(0, 0, 0);
 const DEFAULT_TRANSACTION_VALID_DURATION = 120;
 
 // The default message chunk size in bytes when splitting a given message.
-// This value can be overriden using `setChunkSize` when preparing to submit a messsage via `TopicMessageSubmitTransaction`.
+// This value can be overridden using `setChunkSize` when preparing to submit a message via `TopicMessageSubmitTransaction`.
 export const CHUNK_SIZE = 1024;
 
 /**
@@ -130,10 +130,31 @@ function assertSingleDataField(bodyBytes) {
     let count = 0;
     while (reader.pos < reader.len) {
         const tag = reader.uint32();
-        if (dataFields.has(tag >>> 3)) {
+        const field = tag >>> 3;
+        if (dataFields.has(field)) {
             count++;
         }
-        reader.skipType(tag & 7);
+        const wireType = tag & 7;
+        if (field === 83 || field === 84 || field === 90) {
+            throw new Error(
+                "Transaction.fromBytes() does not support the removed two-step CLPR transactions",
+            );
+        }
+        if (field === 88 && wireType === 2) {
+            // RC3 reuses tag 88. Subfield 1 was the old registration commitment.
+            const connector = HieroProto.Reader.create(reader.bytes());
+            while (connector.pos < connector.len) {
+                const nestedTag = connector.uint32();
+                if (nestedTag >>> 3 === 1) {
+                    throw new Error(
+                        "Transaction.fromBytes() does not support the removed two-step CLPR transactions",
+                    );
+                }
+                connector.skipType(nestedTag & 7);
+            }
+        } else {
+            reader.skipType(wireType);
+        }
     }
     if (count > 1) {
         throw new Error(
@@ -223,7 +244,7 @@ export default class Transaction extends Executable {
          * The max transaction fee on the request. This field is what users are able
          * to set, not the `defaultMaxTransactionFee`. The purpose of this field is
          * to allow us to determine if the user set the field explicitly, or if we're
-         * using the default max transation fee for the request.
+         * using the default max transaction fee for the request.
          *
          * @private
          * @type {Hbar | null}
@@ -497,6 +518,17 @@ export default class Transaction extends Executable {
         // on the `body.data` string
         const fromProtobuf = TRANSACTION_REGISTRY.get(body.data); //NOSONAR
 
+        // The SDK deliberately does not build these node-internal or admin-only CLPR bodies.
+        if (
+            body.data === "clprEndpointPublication" ||
+            body.data === "clprMaintenance" ||
+            body.data === "clprEvictPeerEndpoint"
+        ) {
+            throw new Error(
+                `Transaction.fromBytes() does not support ${body.data}: the SDK does not build this CLPR transaction`,
+            );
+        }
+
         // If we forgot to update the registry we should error
         if (fromProtobuf == null) {
             throw new Error(
@@ -521,6 +553,8 @@ export default class Transaction extends Executable {
      * @returns {ScheduleCreateTransaction}
      */
     schedule() {
+        this._requireSchedulable();
+
         this._requireNotFrozen();
 
         if (SCHEDULE_CREATE_TRANSACTION.length != 1) {
@@ -964,7 +998,7 @@ export default class Transaction extends Executable {
     }
 
     /**
-     * Get the curent transaction ID
+     * Get the current transaction ID
      *
      * @returns {?TransactionId}
      */
@@ -976,8 +1010,8 @@ export default class Transaction extends Executable {
         // If a user calls `.transactionId` that means we need to use that transaction ID
         // and **not** regenerate it. To do this, we simply lock the transaction ID list.
         //
-        // This may be a little conffusing since a user can enable transaction ID regenration
-        // explicity, but if they call `.transactionId` then we will not regenerate transaction
+        // This may be a little confusing since a user can enable transaction ID regeneration
+        // explicitly, but if they call `.transactionId` then we will not regenerate transaction
         // IDs.
         this._transactionIds.setLocked();
 
@@ -1208,7 +1242,7 @@ export default class Transaction extends Executable {
     }
     /**
      * @deprecated - Using uint8array and uint8array[] as signaturemap is deprecated,
-     * use SignatureMap insted.
+     * use SignatureMap instead.
      * @overload
      * @param { PublicKey } publicKey
      * @param { Uint8Array | Uint8Array[] } signatureMap
@@ -1409,7 +1443,7 @@ export default class Transaction extends Executable {
         this._transactionIds.setLocked();
         this._nodeAccountIds.setLocked();
         // Construct a signature map from this transaction
-        // eslint-disable-next-line deprecation/deprecation
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
         return SignatureMapLegacy._fromTransaction(this);
     }
 
@@ -1811,7 +1845,7 @@ export default class Transaction extends Executable {
         this._setTransactionId();
 
         // If a client was not provided, we need to make sure the transaction ID already set
-        // validates aginst the client.
+        // validates against the client.
         if (client != null) {
             for (const transactionId of this._transactionIds.list) {
                 if (transactionId.accountId != null) {
@@ -1821,7 +1855,7 @@ export default class Transaction extends Executable {
         }
 
         // Build a list of transaction IDs so that if a user calls `.transactionId` they'll
-        // get a value, but if they dont' we'll just regenerate transaction IDs during execution
+        // get a value, but if they don't we'll just regenerate transaction IDs during execution
         this._buildNewTransactionIdList();
 
         // If sign on demand is disabled we need to build out all the signed transactions
@@ -2017,9 +2051,7 @@ export default class Transaction extends Executable {
         );
 
         if (this._logger) {
-            this._logger.info(
-                `Network used: ${client._network.networkName}`, // eslint-disable-line @typescript-eslint/restrict-template-expressions
-            );
+            this._logger.info(`Network used: ${client._network.networkName}`);
         }
 
         // Make sure we're frozen
@@ -2445,6 +2477,36 @@ export default class Transaction extends Executable {
     }
 
     /**
+     * The transaction name used in validation errors.
+     *
+     * @protected
+     * @returns {string}
+     */
+    _getName() {
+        return this.constructor.name;
+    }
+
+    /**
+     * Whether this transaction type supports scheduling.
+     *
+     * @protected
+     * @returns {boolean}
+     */
+    _isSchedulable() {
+        return true;
+    }
+
+    /**
+     * @protected
+     * @returns {void}
+     */
+    _requireSchedulable() {
+        if (!this._isSchedulable()) {
+            throw new Error(`${this._getName()} cannot be scheduled`);
+        }
+    }
+
+    /**
      * Make a scheduled transaction body
      * FIXME: Should really call this `makeScheduledTransactionBody` to be consistent
      *
@@ -2452,6 +2514,8 @@ export default class Transaction extends Executable {
      * @returns {HieroProto.proto.ISchedulableTransactionBody}
      */
     _getScheduledTransactionBody() {
+        this._requireSchedulable();
+
         return {
             memo: this.transactionMemo,
             transactionFee:
@@ -2536,7 +2600,7 @@ export default class Transaction extends Executable {
      */
     _requireOneNodeAccountId() {
         if (this._nodeAccountIds.length != 1) {
-            throw "transaction did not have exactly one node ID set";
+            throw new Error("transaction did not have exactly one node ID set");
         }
     }
 

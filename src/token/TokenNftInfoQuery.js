@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import Query, { QUERY_REGISTRY } from "../query/Query.js";
+import Query from "../query/Query.js";
 import NftId from "./NftId.js";
 import AccountId from "../account/AccountId.js";
 import TokenId from "../token/TokenId.js";
@@ -26,6 +26,7 @@ import Long from "long";
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
+ * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
  */
 
 /**
@@ -58,7 +59,7 @@ export default class TokenNftInfoQuery extends Query {
          */
         this._accountId = null;
         if (properties.accountId != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setAccountId(properties.accountId);
         }
 
@@ -68,7 +69,7 @@ export default class TokenNftInfoQuery extends Query {
          */
         this._tokenId = null;
         if (properties.tokenId != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setTokenId(properties.tokenId);
         }
 
@@ -78,7 +79,7 @@ export default class TokenNftInfoQuery extends Query {
          */
         this._start = null;
         if (properties.start != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setStart(properties.start);
         }
 
@@ -88,7 +89,7 @@ export default class TokenNftInfoQuery extends Query {
          */
         this._end = null;
         if (properties.end != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setEnd(properties.end);
         }
     }
@@ -276,7 +277,7 @@ export default class TokenNftInfoQuery extends Query {
 
     /**
      * @override
-     * @param {import("../client/Client.js").default<Channel, *>} client
+     * @param {import("../client/Client.js").default<Channel, MirrorChannel>} client
      * @returns {Promise<Hbar>}
      */
     async getCost(client) {
@@ -364,6 +365,3 @@ export default class TokenNftInfoQuery extends Query {
         return `TokenNftInfoQuery:${timestamp.toString()}`;
     }
 }
-
-// eslint-disable-next-line @typescript-eslint/unbound-method
-QUERY_REGISTRY.set("tokenGetNftInfo", TokenNftInfoQuery._fromProtobuf);

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import Transaction, {
-    TRANSACTION_REGISTRY,
-} from "../transaction/Transaction.js";
+import Transaction from "../transaction/Transaction.js";
 import Timestamp from "../Timestamp.js";
 import FileId from "../file/FileId.js";
 import * as hex from "../encoding/hex.js";
@@ -20,6 +18,8 @@ import FreezeType from "../FreezeType.js";
 
 /**
  * @typedef {import("../channel/Channel.js").default} Channel
+ * @typedef {import("../channel/MirrorChannel.js").default} MirrorChannel
+ * @typedef {import("../client/Client.js").default<Channel, MirrorChannel>} Client
  * @typedef {import("../account/AccountId.js").default} AccountId
  * @typedef {import("../transaction/TransactionId.js").default} TransactionId
  */
@@ -91,12 +91,12 @@ export default class FreezeTransaction extends Transaction {
         this._freezeType = null;
 
         if (props.startTime != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setStartTime(props.startTime.hour, props.startTime.minute);
         }
 
         if (props.endTime != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setEndTime(props.endTime.hour, props.endTime.minute);
         }
 
@@ -105,7 +105,7 @@ export default class FreezeTransaction extends Transaction {
         }
 
         if (props.updateFileId != null) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             this.setUpdateFileId(props.updateFileId);
         }
 
@@ -381,6 +381,15 @@ export default class FreezeTransaction extends Transaction {
     }
 
     /**
+     * @param {Client} client
+     */
+    _validateChecksums(client) {
+        if (this._fileId != null) {
+            this._fileId.validateChecksum(client);
+        }
+    }
+
+    /**
      * @override
      * @internal
      * @param {Channel} channel
@@ -391,6 +400,3 @@ export default class FreezeTransaction extends Transaction {
         return channel.freeze.freeze(request);
     }
 }
-
-// eslint-disable-next-line @typescript-eslint/unbound-method
-TRANSACTION_REGISTRY.set("freeze", FreezeTransaction._fromProtobuf);

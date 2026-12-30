@@ -211,7 +211,7 @@ describe("EvmHookStorageSlot", function () {
             const proto = {};
 
             expect(() => EvmHookStorageSlot._fromProtobuf(proto)).to.throw(
-                "EvmHookStorageSlot._fromProtobuf must be implemented by a subclass",
+                "EvmHookStorageSlot must have storage_slot set",
             );
         });
 

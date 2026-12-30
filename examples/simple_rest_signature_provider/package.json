@@ -4,6 +4,9 @@
     "description": "",
     "main": "index.js",
     "type": "module",
+    "engines": {
+        "node": ">=18.0.0"
+    },
     "scripts": {
         "lint": "run-s lint:*",
         "lint:types": "tsc",
@@ -15,7 +18,7 @@
     "author": "",
     "license": "ISC",
     "dependencies": {
-        "@babel/cli": "^8.0.0",
+        "@babel/cli": "^8.0.6",
         "@babel/core": "^7.23.3",
         "@babel/eslint-parser": "^7.23.3",
         "@babel/plugin-syntax-dynamic-import": "^7.8.3",
@@ -24,27 +27,26 @@
         "@hiero-ledger/sdk": "link:../..",
         "@types/crypto-js": "^4.2.0",
         "@types/express": "^5.0.6",
-        "@types/long": "^4.0.2",
+        "@types/long": "^5.0.0",
         "@types/node": "^26.1.1",
         "@types/utf8": "^3.0.1",
-        "@typescript-eslint/eslint-plugin": "^5.62.0",
-        "@typescript-eslint/parser": "^8.64.0",
-        "axios": "^1.20.0",
+        "@typescript-eslint/eslint-plugin": "^8.71.1",
+        "@typescript-eslint/parser": "^8.71.1",
+        "axios": "^1.22.0",
         "babel-plugin-dynamic-import-node": "^2.3.3",
         "babel-plugin-module-rewrite": "^0.2.0",
         "dotenv": "^18.0.4",
-        "eslint": "~10.0.0",
+        "eslint": "~10.13.0",
         "eslint-plugin-compat": "^7.0.2",
         "eslint-plugin-import": "^2.28.1",
-        "eslint-plugin-jsdoc": "^64.5.4",
+        "eslint-plugin-jsdoc": "^65.4.2",
         "eslint-plugin-mocha": "^12.0.2",
         "eslint-plugin-node": "^11.1.0",
         "express": "^5.2.1",
-        "mocha": "~11.7.5",
         "prettier": "^3.7.1",
         "typedoc": "^0.28.15",
         "typescript": "^5.7.2",
-        "vite": "~7.3.6"
+        "vite": "~8.3.7"
     },
     "devDependencies": {
         "@eslint/compat": "^2.0.2",

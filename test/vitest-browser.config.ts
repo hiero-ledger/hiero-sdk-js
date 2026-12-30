@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 import { browserEncodingAlias } from "./browser-encoding-alias.js";
+import { mswServiceWorker } from "./msw-service-worker.js";
 
 export default defineConfig({
-    plugins: [browserEncodingAlias()],
+    plugins: [browserEncodingAlias(), mswServiceWorker()],
     test: {
         watch: false,
         globals: true,
@@ -33,7 +34,8 @@ export default defineConfig({
                 "src/client/addressbooks/testnet.js",
                 "src/contract/ContractStateChange.js",
                 "src/contract/StorageChange.js",
-                "src/token/TokenNftsUpdateTransaction.js",
+                "src/account/AccountBalanceQuery.js",
+
                 "src/transaction/NodeAccountIdSignatureMapLegacy.js",
                 "src/transaction/SignatureMapLegacy.js",
             ],
@@ -61,6 +63,8 @@ export default defineConfig({
             "src/encoding/hex.js": "src/encoding/hex.browser.js",
             "../src/encoding/utf8.js": "../src/encoding/utf8.browser.js",
             "../../src/encoding/utf8.js": "../../src/encoding/utf8.browser.js",
+            "../../../src/encoding/utf8.js":
+                "../../../src/encoding/utf8.browser.js",
             "../src/cryptography/sha384.js":
                 "../src/cryptography/sha384.browser.js",
             "../cryptography/sha384.js": "../cryptography/sha384.browser.js",

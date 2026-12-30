@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import { hexlify } from "ethers";
 import { PrivateKey as PrivateKeyCrypto } from "@hiero-ledger/cryptography";
 import { proto } from "@hiero-ledger/proto";
 import Mnemonic from "./Mnemonic.js";
 import PublicKey from "./PublicKey.js";
 import Key from "./Key.js";
-import CACHE from "./Cache.js";
 import SignatureMap from "./transaction/SignatureMap.js";
 import AccountId from "./account/AccountId.js";
 import TransactionId from "./transaction/TransactionId.js";
-import { decode } from "./encoding/hex.js";
+import { decode, encode } from "./encoding/hex.js";
 import { ASN1Decoder } from "./util/ASN1-Decoder.js";
 
 /**
@@ -100,7 +98,7 @@ export default class PrivateKey extends Key {
      * @returns {PrivateKey}
      */
     static fromBytes(data) {
-        const keyString = hexlify(data);
+        const keyString = encode(data);
         if (PrivateKey.isDerKey(keyString)) {
             if (PrivateKey.getAlgorithm(keyString) === "ecdsa") {
                 return new PrivateKey(PrivateKeyCrypto.fromBytesECDSA(data));
@@ -162,7 +160,7 @@ export default class PrivateKey extends Key {
         // previous versions of the library used to accept non-der encoded private keys here
         // and it fallbacked to PrivateKey.fromString() so we need to keep this behavior
         if (!PrivateKey.isDerKey(text)) {
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             return PrivateKey.fromString(text);
         }
 
@@ -226,7 +224,7 @@ export default class PrivateKey extends Key {
     static async fromMnemonic(mnemonic, passphrase = "") {
         if (mnemonic instanceof Mnemonic) {
             return new PrivateKey(
-                // eslint-disable-next-line deprecation/deprecation
+                // eslint-disable-next-line @typescript-eslint/no-deprecated
                 await PrivateKeyCrypto.fromMnemonic(
                     mnemonic._mnemonic,
                     passphrase,
@@ -235,7 +233,7 @@ export default class PrivateKey extends Key {
         }
 
         return new PrivateKey(
-            // eslint-disable-next-line deprecation/deprecation
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             await PrivateKeyCrypto.fromMnemonic(mnemonic, passphrase),
         );
     }
@@ -283,7 +281,7 @@ export default class PrivateKey extends Key {
      *
      * @param {number} index
      * @returns {Promise<PrivateKey>}
-     * @throws If this key does not support derivation.
+     * @throws {Error} If this key does not support derivation.
      */
     async derive(index) {
         return new PrivateKey(await this._key.derive(index));
@@ -292,7 +290,6 @@ export default class PrivateKey extends Key {
     /**
      * @param {number} index
      * @returns {Promise<PrivateKey>}
-     * @throws If this key does not support derivation.
      */
     async legacyDerive(index) {
         return new PrivateKey(await this._key.legacyDerive(index));
@@ -535,13 +532,23 @@ export default class PrivateKey extends Key {
     static isDerKey(key) {
         try {
             const data = Uint8Array.from(decode(key));
+            // A DER private key (PKCS#8 or SEC1) is one SEQUENCE that spans
+            // the whole input and names its algorithm. Reading only the first
+            // element let through about 1 in 50 raw keys, the ones that start
+            // with a byte the decoder takes for an ASN.1 tag.
+            if (data[0] !== 0x30) {
+                return false;
+            }
             const decoder = new ASN1Decoder(data);
-            decoder.read(); // Attempt to read the ASN.1 structure
-            return true;
-        } catch (error) {
+            decoder.read();
+            return (
+                decoder.isFullyRead() &&
+                decoder
+                    .getOidKeyTypes()
+                    .some((type) => type === "ecdsa" || type === "ed25519")
+            );
+        } catch {
             return false;
         }
     }
 }
-
-CACHE.setPrivateKeyConstructor((key) => new PrivateKey(key));
