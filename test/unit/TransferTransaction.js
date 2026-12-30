@@ -716,6 +716,58 @@ describe("TransferTransaction", function () {
             expect(transfer.amount.toString()).to.equal("-10");
             expect(transfer.hookCall.hookId.toString()).to.equal("5");
         });
+
+        it("keeps expectedDecimals (including 0) when merging a plain transfer into the same account", function () {
+            const transaction = new TransferTransaction()
+                .addTokenTransferWithDecimals(tokenId1, accountId1, -10, 0)
+                .addTokenTransfer(tokenId1, accountId1, -5);
+
+            expect(transaction._tokenTransfers).to.have.lengthOf(1);
+            expect(transaction._tokenTransfers[0].amount.toString()).to.equal(
+                "-15",
+            );
+            expect(transaction._tokenTransfers[0].expectedDecimals).to.equal(0);
+            expect(transaction.tokenIdDecimals.get(tokenId1)).to.equal(0);
+            expect(
+                transaction._makeTransactionData().tokenTransfers[0]
+                    .expectedDecimals,
+            ).to.deep.equal({ value: 0 });
+        });
+
+        it("keeps expectedDecimals (including 0) when adding a plain transfer for a different account on the same token", function () {
+            const transaction = new TransferTransaction()
+                .addTokenTransferWithDecimals(tokenId1, accountId2, -10, 0)
+                .addTokenTransfer(tokenId1, accountId1, 10);
+
+            expect(transaction._tokenTransfers).to.have.lengthOf(2);
+            expect(transaction._tokenTransfers[0].expectedDecimals).to.equal(0);
+            expect(transaction._tokenTransfers[1].expectedDecimals).to.equal(0);
+            expect(transaction.tokenIdDecimals.get(tokenId1)).to.equal(0);
+            expect(
+                transaction._makeTransactionData().tokenTransfers[0]
+                    .expectedDecimals,
+            ).to.deep.equal({ value: 0 });
+        });
+
+        it("keeps expectedDecimals together with hook and approval when merging token transfers", function () {
+            const withHook = new TransferTransaction()
+                .addTokenTransferWithDecimals(tokenId1, accountId1, -10, 2)
+                .addTokenTransferWithHook(tokenId1, accountId1, -5, hook(5));
+
+            expect(withHook._tokenTransfers[0].expectedDecimals).to.equal(2);
+            expect(
+                withHook._tokenTransfers[0].hookCall.hookId.toString(),
+            ).to.equal("5");
+
+            const withApproval = new TransferTransaction()
+                .addTokenTransferWithDecimals(tokenId1, accountId1, -10, 0)
+                .addApprovedTokenTransfer(tokenId1, accountId1, -5);
+
+            expect(withApproval._tokenTransfers[0].expectedDecimals).to.equal(
+                0,
+            );
+            expect(withApproval._tokenTransfers[0].isApproved).to.be.true;
+        });
     });
 
     describe("_validateChecksums", function () {
