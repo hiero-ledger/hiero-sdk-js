@@ -272,6 +272,51 @@ describe("TokenAirdropTransaction", function () {
                 ),
             ).to.throw("expected decimals mismatch");
         });
+
+        it("should preserve expectedDecimals (including 0) when adding a plain transfer for the same account", function () {
+            const tokenId = new TokenId(0, 0, 1);
+            const transaction = new TokenAirdropTransaction()
+                .addTokenTransferWithDecimals(tokenId, SENDER, -5, 0)
+                .addTokenTransfer(tokenId, SENDER, -7);
+
+            expect(transaction._tokenTransfers).to.have.length(1);
+            expect(transaction._tokenTransfers[0].amount.toNumber()).to.equal(
+                -12,
+            );
+            expect(transaction._tokenTransfers[0].expectedDecimals).to.equal(0);
+            expect(transaction.tokenIdDecimals.get(tokenId)).to.equal(0);
+            expect(
+                transaction._makeTransactionData().tokenTransfers[0]
+                    .expectedDecimals,
+            ).to.deep.equal({ value: 0 });
+        });
+
+        it("should preserve expectedDecimals (including 0) when adding a plain transfer for a different account", function () {
+            const tokenId = new TokenId(0, 0, 1);
+            const transaction = new TokenAirdropTransaction()
+                .addTokenTransferWithDecimals(tokenId, RECEIVER, 5, 0)
+                .addTokenTransfer(tokenId, SENDER, -5);
+
+            expect(transaction._tokenTransfers).to.have.length(2);
+            expect(transaction._tokenTransfers[0].expectedDecimals).to.equal(0);
+            expect(transaction._tokenTransfers[1].expectedDecimals).to.equal(0);
+            expect(transaction.tokenIdDecimals.get(tokenId)).to.equal(0);
+            expect(
+                transaction._makeTransactionData().tokenTransfers[0]
+                    .expectedDecimals,
+            ).to.deep.equal({ value: 0 });
+        });
+
+        it("should preserve expectedDecimals and approval when merging an approved transfer", function () {
+            const tokenId = new TokenId(0, 0, 1);
+            const transaction = new TokenAirdropTransaction()
+                .addTokenTransferWithDecimals(tokenId, SENDER, -5, 0)
+                .addApprovedTokenTransfer(tokenId, SENDER, -7);
+
+            expect(transaction._tokenTransfers).to.have.length(1);
+            expect(transaction._tokenTransfers[0].expectedDecimals).to.equal(0);
+            expect(transaction._tokenTransfers[0].isApproved).to.be.true;
+        });
     });
 
     describe("addNftTransfer", function () {
