@@ -7,6 +7,7 @@ import Duration from "../../src/Duration.js";
 import TokenRelationshipMap from "../../src/account/TokenRelationshipMap.js";
 import LedgerId from "../../src/LedgerId.js";
 import StakingInfo from "../../src/StakingInfo.js";
+import * as HieroProto from "@hiero-ledger/proto";
 import Long from "long";
 
 describe("AccountInfo", function () {
@@ -209,6 +210,44 @@ describe("AccountInfo", function () {
             expect(json.ledgerId).to.be.null;
             expect(json.ethereumNonce).to.be.null;
             expect(json.stakingInfo).to.be.null;
+        });
+    });
+
+    describe("fromBytes / toBytes", function () {
+        const { AccountInfo: ProtoAccountInfo } =
+            HieroProto.proto.CryptoGetInfoResponse;
+
+        /**
+         * Encodes an account info with one token relationship per entry.
+         * An entry without `decimals` leaves the field out of the message.
+         *
+         * @param {{ decimals?: number }[]} relationships
+         * @returns {Uint8Array}
+         */
+        function bytesWith(relationships) {
+            return ProtoAccountInfo.encode({
+                ...sampleAccountInfo._toProtobuf(),
+                tokenRelationships: relationships.map((relationship, i) => ({
+                    tokenId: { shardNum: 0, realmNum: 0, tokenNum: 1234 + i },
+                    symbol: "USDC",
+                    balance: Long.fromNumber(2500000),
+                    ...relationship,
+                })),
+            }).finish();
+        }
+
+        it("should keep the decimals of token relationships", function () {
+            const info = AccountInfo.fromBytes(
+                bytesWith([{ decimals: 6 }, { decimals: 0 }, {}]),
+            );
+            const roundTripped = AccountInfo.fromBytes(info.toBytes());
+
+            for (const { tokenRelationships } of [info, roundTripped]) {
+                expect(tokenRelationships.get("0.0.1234").decimals).to.equal(6);
+                expect(tokenRelationships.get("0.0.1235").decimals).to.equal(0);
+                // A proto3 uint32 that is left out is read as 0.
+                expect(tokenRelationships.get("0.0.1236").decimals).to.equal(0);
+            }
         });
     });
 });

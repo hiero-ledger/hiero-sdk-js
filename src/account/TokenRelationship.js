@@ -16,6 +16,7 @@ export default class TokenRelationship {
      * @param {boolean | null} props.isKycGranted
      * @param {boolean | null} props.isFrozen
      * @param {boolean | null} props.automaticAssociation
+     * @param {?number} [props.decimals]
      */
     constructor(props) {
         /**
@@ -63,6 +64,13 @@ export default class TokenRelationship {
          */
         this.automaticAssociation = props.automaticAssociation;
 
+        /**
+         * The number of decimal places of the token, or null if it is not known
+         *
+         * @readonly
+         */
+        this.decimals = props.decimals ?? null;
+
         Object.freeze(this);
     }
 
@@ -104,6 +112,8 @@ export default class TokenRelationship {
                 relationship.automaticAssociation != null
                     ? relationship.automaticAssociation
                     : null,
+            decimals:
+                relationship.decimals != null ? relationship.decimals : null,
         });
     }
 
@@ -119,6 +129,7 @@ export default class TokenRelationship {
                 this.isKycGranted == null ? 0 : this.isKycGranted ? 1 : 2,
             freezeStatus: this.isFrozen == null ? 0 : this.isFrozen ? 1 : 2,
             automaticAssociation: this.automaticAssociation,
+            decimals: this.decimals,
         };
     }
 }
