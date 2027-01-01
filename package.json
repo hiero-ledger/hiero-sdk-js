@@ -153,7 +153,7 @@
         "eslint-plugin-n": "18.0.1",
         "@vitest/eslint-plugin": "1.6.7",
         "ethers": "6.16.0",
-        "fast-check": "4.10.2",
+        "fast-check": "5.0.1",
         "geckodriver": "8.0.0",
         "jsdom": "31.0.1",
         "msw": "3.0.3",
