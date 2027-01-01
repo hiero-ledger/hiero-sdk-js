@@ -11,11 +11,6 @@ describe("TokenRelationship", function () {
      * Builds a protobuf token relationship, overriding only the fields a test
      * cares about so each case stays focused on a single branch.
      *
-     * `decimals` (field 6 of the proto message) is deliberately absent: the
-     * class does not carry it, so including it here would silently break the
-     * round-trip assertions. See the "should drop decimals" test below, which
-     * pins that omission as current behavior rather than accident.
-     *
      * @param {object} [overrides]
      * @returns {object}
      */
@@ -27,6 +22,7 @@ describe("TokenRelationship", function () {
             kycStatus: 0,
             freezeStatus: 0,
             automaticAssociation: false,
+            decimals: 8,
             ...overrides,
         };
     }
@@ -269,13 +265,27 @@ describe("TokenRelationship", function () {
             });
         });
 
-        it("should drop decimals", function () {
-            const relationship = TokenRelationship._fromProtobuf(
-                protoWith({ decimals: 8 }),
-            );
+        describe("decimals", function () {
+            it("should map decimals", function () {
+                expect(
+                    TokenRelationship._fromProtobuf(protoWith()).decimals,
+                ).to.equal(8);
+            });
 
-            expect(relationship).to.not.have.property("decimals");
-            expect(relationship._toProtobuf()).to.not.have.property("decimals");
+            it("should keep zero decimals", function () {
+                expect(
+                    TokenRelationship._fromProtobuf(protoWith({ decimals: 0 }))
+                        .decimals,
+                ).to.equal(0);
+            });
+
+            it("should map missing decimals to null", function () {
+                const proto = protoWith();
+                delete proto.decimals;
+
+                expect(TokenRelationship._fromProtobuf(proto).decimals).to.be
+                    .null;
+            });
         });
     });
 
@@ -304,6 +314,7 @@ describe("TokenRelationship", function () {
                 isKycGranted: true,
                 isFrozen: false,
                 automaticAssociation: true,
+                decimals: 8,
             })._toProtobuf();
 
             expect(proto).to.deep.equal({
@@ -317,6 +328,7 @@ describe("TokenRelationship", function () {
                 kycStatus: 1,
                 freezeStatus: 2,
                 automaticAssociation: true,
+                decimals: 8,
             });
         });
 
@@ -350,6 +362,10 @@ describe("TokenRelationship", function () {
             }
         });
 
+        it("should write null decimals when they are not set", function () {
+            expect(relationshipWith()._toProtobuf().decimals).to.be.null;
+        });
+
         it("should pass a null automaticAssociation straight through", function () {
             expect(
                 relationshipWith({ automaticAssociation: null })._toProtobuf()
@@ -381,5 +397,22 @@ describe("TokenRelationship", function () {
                 expect(relationship._toProtobuf()).to.deep.equal(proto);
             });
         }
+
+        it("should keep decimals through an encoded message", function () {
+            const { TokenRelationship: ProtoTokenRelationship } =
+                HieroProto.proto;
+            const bytes = ProtoTokenRelationship.encode(protoWith()).finish();
+            const relationship = TokenRelationship._fromProtobuf(
+                ProtoTokenRelationship.decode(bytes),
+            );
+            const roundTripped = ProtoTokenRelationship.decode(
+                ProtoTokenRelationship.encode(
+                    relationship._toProtobuf(),
+                ).finish(),
+            );
+
+            expect(relationship.decimals).to.equal(8);
+            expect(roundTripped.decimals).to.equal(8);
+        });
     });
 });
